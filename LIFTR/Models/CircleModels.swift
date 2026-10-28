@@ -30,7 +30,7 @@ final class CircleMember {
 
     /// Soft avatar colour, stable for a given name.
     var avatarColor: Color {
-        let colors: [UInt32] = [0xE8D6B4, 0xDCE8F4, 0xE4DCF0, 0xE6EDE1, 0xF4EBDA]
+        let colors: [UInt32] = [0xF1E3CC, 0xE3E8FB, 0xEEEAFB, 0xE5F1E2, 0xF5ECDD]
         let sum = name.unicodeScalars.reduce(0) { $0 + Int($1.value) }
         return Color(hex: colors[sum % colors.count])
     }

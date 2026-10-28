@@ -7,11 +7,12 @@ import Charts
 import SwiftUI
 
 /// Progress: the LIFTR Score and how it's built, the weekly trend, when cravings hit,
-/// and Tuk's path through the five stages.
+/// and the five stages of your friend's city.
 struct ProgressScreen: View {
     @Environment(CheckInStore.self) private var store
     @Environment(Reminders.self) private var reminders
-    @State private var previewStage: TukStage?
+    @Environment(Companion.self) private var companion
+    @State private var previewStage: FriendStage?
     @State private var sampleDataError: String?
 
     var body: some View {
@@ -20,11 +21,11 @@ struct ProgressScreen: View {
             VStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Progress")
-                        .font(.figtree(30, .heavy, relativeTo: .largeTitle))
-                        .tracking(-0.3)
+                        .font(.liftr(30, .semibold, relativeTo: .largeTitle))
+                        .tracking(-1)
                         .foregroundStyle(Palette.ink)
-                    Text("Day \(progress.dayNumber()) with Tuk. Slow and steady counts.")
-                        .font(.figtree(15, relativeTo: .body))
+                    Text("Day \(progress.dayNumber()) with \(companion.displayName). Slow and steady counts.")
+                        .font(.liftr(15, relativeTo: .body))
                         .foregroundStyle(Palette.inkSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,12 +62,12 @@ struct ProgressScreen: View {
                     sampleDataError = error.localizedDescription
                 }
             }
-            .font(.figtree(14, .bold, relativeTo: .subheadline))
-            .foregroundStyle(Palette.green)
+            .font(.liftr(14, .medium, relativeTo: .subheadline))
+            .foregroundStyle(Palette.accent)
             if let sampleDataError {
                 Text(sampleDataError)
-                    .font(.figtree(13, relativeTo: .footnote))
-                    .foregroundStyle(Palette.tanInk)
+                    .font(.liftr(13, relativeTo: .footnote))
+                    .foregroundStyle(Palette.warmInk)
             }
         }
         .padding(.top, 6)
@@ -86,25 +87,25 @@ struct ProgressScreen: View {
             cardTitle("When cravings hit", detail: "Last 30 days")
 
             if counts.isEmpty {
-                Text("Log when you smoke or open craving help, and Tuk will spot the times of day that are hardest.")
-                    .font(.figtree(14, relativeTo: .subheadline))
+                Text("Log when you smoke or open craving help, and \(companion.displayName) will spot the times of day that are hardest.")
+                    .font(.liftr(14, relativeTo: .subheadline))
                     .foregroundStyle(Palette.inkSecondary)
                     .padding(.horizontal, 2)
             } else {
                 HStack(alignment: .bottom, spacing: 8) {
                     ForEach(UsagePatterns.Window.allCases) { slot in
                         let count = counts[slot] ?? 0
-                        let color = slot == top ? Palette.blue : slot == second ? Palette.tanStrong : Palette.barIdle
-                        let numberColor = slot == top ? Palette.skyInk : slot == second ? Palette.brown : Palette.inkSecondary
+                        let color = slot == top ? Palette.accent : slot == second ? Palette.warmStrong : Palette.barIdle
+                        let numberColor = slot == top ? Palette.accentDeep : slot == second ? Palette.warmDeep : Palette.inkSecondary
                         VStack(spacing: 5) {
                             Text("\(count)")
-                                .font(.figtree(11, .heavy, relativeTo: .caption2))
+                                .font(.liftr(11, .semibold, relativeTo: .caption2))
                                 .foregroundStyle(numberColor)
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
                                 .fill(color)
                                 .frame(height: 4 + 74 * CGFloat(count) / CGFloat(peak))
                             Text(slot.shortLabel)
-                                .font(.figtree(10, .heavy, relativeTo: .caption2))
+                                .font(.liftr(10, .semibold, relativeTo: .caption2))
                                 .foregroundStyle(Palette.inkSecondary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
@@ -119,10 +120,10 @@ struct ProgressScreen: View {
 
                 HStack(spacing: 8) {
                     if let top {
-                        windowChip(top, trigger: patterns.topTriggers[top], dot: Palette.blue, foreground: Palette.skyInk, background: Palette.blueSoft)
+                        windowChip(top, trigger: patterns.topTriggers[top], dot: Palette.accent, foreground: Palette.accentDeep, background: Palette.accentSoft)
                     }
                     if let second {
-                        windowChip(second, trigger: patterns.topTriggers[second], dot: Color(hex: 0xB9874D), foreground: Palette.tanInk, background: Palette.tan)
+                        windowChip(second, trigger: patterns.topTriggers[second], dot: Palette.warmDot, foreground: Palette.warmInk, background: Palette.warm)
                     }
                 }
             }
@@ -133,14 +134,14 @@ struct ProgressScreen: View {
             )) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(window.breatherName)
-                        .font(.figtree(14, .heavy, relativeTo: .subheadline))
+                        .font(.liftr(14, .semibold, relativeTo: .subheadline))
                         .foregroundStyle(Palette.ink)
                     Text(reminders.breatherSummary(for: window))
-                        .font(.figtree(13, relativeTo: .footnote))
+                        .font(.liftr(13, relativeTo: .footnote))
                         .foregroundStyle(Palette.inkSecondary)
                 }
             }
-            .tint(Palette.green)
+            .tint(Palette.accent)
             .padding(.top, 12)
             .padding(.horizontal, 2)
             .overlay(alignment: .top) {
@@ -159,7 +160,7 @@ struct ProgressScreen: View {
             Text(trigger.map { "\(window.chipLabel) · \($0.lowercased())" } ?? window.chipLabel)
                 .lineLimit(1)
         }
-        .font(.figtree(13, .heavy, relativeTo: .footnote))
+        .font(.liftr(13, .semibold, relativeTo: .footnote))
         .foregroundStyle(foreground)
         .padding(.horizontal, 12)
         .frame(height: 32)
@@ -171,86 +172,89 @@ struct ProgressScreen: View {
         return "Logs by time of day. \(top.label) is the highest, with \(counts[top] ?? 0) logs."
     }
 
-    // MARK: - Tuk's path
+    // MARK: - The friend's city
 
     private func pathCard(_ progress: RecoveryProgress) -> some View {
         let current = progress.stage
         let selected = previewStage ?? current
 
         return VStack(alignment: .leading, spacing: 12) {
-            cardTitle("Tuk's path", detail: "Tap a stage to preview")
+            cardTitle("\(companion.displayName)'s city", detail: "Tap a stage to preview")
 
-            HStack(spacing: 10) {
-                TukView(stage: selected)
-                    .frame(width: 146, height: 146)
+            HStack(spacing: 12) {
+                CityView(stage: selected, framing: .preview)
+                    .frame(width: 150, height: 160)
+                    .overlay(alignment: .bottom) {
+                        FriendView(stage: selected)
+                            .frame(width: 84, height: 131)
+                            .padding(.bottom, 5)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                 VStack(alignment: .leading, spacing: 5) {
                     Text(status(of: selected, current: current, highest: progress.highestStage))
-                        .font(.figtree(12, .heavy, relativeTo: .caption))
+                        .font(.liftr(12, .semibold, relativeTo: .caption))
                         .foregroundStyle(Palette.inkSecondary)
                     Text(selected.title)
-                        .font(.figtree(18, .heavy, relativeTo: .title3))
+                        .font(.liftr(18, .semibold, relativeTo: .title3))
                         .foregroundStyle(Palette.ink)
                     Text("Score \(selected.scoreRange.lowerBound)–\(selected.scoreRange.upperBound)")
-                        .font(.figtree(12, .bold, relativeTo: .caption))
+                        .font(.liftr(12, .medium, relativeTo: .caption))
                         .foregroundStyle(Palette.inkSecondary)
                     Text(selected.pathLine)
-                        .font(.tuk(13.5))
-                        .foregroundStyle(Palette.tukInk)
+                        .font(.liftr(13.5, relativeTo: .footnote))
+                        .foregroundStyle(Palette.inkBody)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.leading, 4)
-            .padding(.trailing, 14)
-            .frame(height: 150)
-            .background(selected.previewColor, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .animation(.easeInOut(duration: 1.2), value: selected)
             .accessibilityElement(children: .combine)
 
             HStack(alignment: .top, spacing: 4) {
-                ForEach(TukStage.allCases) { stage in
+                ForEach(FriendStage.allCases) { stage in
                     stageButton(stage, selected: selected, current: current, highest: progress.highestStage)
                         .frame(maxWidth: .infinity)
                 }
             }
             .background(alignment: .top) {
                 Line()
-                    .stroke(Color(hex: 0xCFC4B1), style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+                    .stroke(Palette.dashed, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
                     .frame(height: 2)
                     .padding(.horizontal, 30)
                     .padding(.top, 28)
             }
             .padding(.horizontal, 2)
 
-            LeafNote(text: "A slip moves Tuk back one step at most. Never to the start.")
+            LeafNote(text: "A slip moves \(companion.displayName) back one step at most. Never to the start.")
         }
         .padding(16)
         .liftrCard(radius: 26)
     }
 
-    private func stageButton(_ stage: TukStage, selected: TukStage, current: TukStage, highest: TukStage) -> some View {
+    private func stageButton(_ stage: FriendStage, selected: FriendStage, current: FriendStage, highest: FriendStage) -> some View {
         let isSelected = stage == selected
         let isCurrent = stage == current
         let border: StrokeStyle = stage > highest ? StrokeStyle(lineWidth: 2, dash: [4, 3]) : StrokeStyle(lineWidth: isSelected ? 3 : 2)
-        let borderColor = isSelected ? Palette.green : stage > highest ? Color(hex: 0xC9BDA8) : Color(hex: 0xA9BFA0)
+        let borderColor = isSelected ? Palette.accent : stage > highest ? Color(hex: 0xCFC8E6) : Palette.accentRing
 
         return Button {
             previewStage = stage
         } label: {
             VStack(spacing: 5) {
-                stage.headImage
+                companion.friend.headImage(at: stage)
                     .resizable()
                     .scaledToFill()
+                    .moodTint(friend: companion.friend, stage: stage)
                     .frame(width: 58, height: 58)
-                    .background(Palette.avatar)
+                    .background(Palette.accentSoft)
                     .clipShape(Circle())
                     .overlay(Circle().inset(by: border.lineWidth / 2).stroke(borderColor, style: border))
                     .background {
-                        if isSelected { Circle().fill(Palette.greenSoft).padding(-4) }
+                        if isSelected { Circle().fill(Palette.accentSoft).padding(-4) }
                     }
                 Text(isCurrent ? "You're here" : "\(stage.rawValue)")
-                    .font(.figtree(11, .heavy, relativeTo: .caption2))
-                    .foregroundStyle(isCurrent ? Palette.green : Palette.inkSecondary)
+                    .font(.liftr(11, .semibold, relativeTo: .caption2))
+                    .foregroundStyle(isCurrent ? Palette.accentDeep : Palette.inkSecondary)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
             }
@@ -260,7 +264,7 @@ struct ProgressScreen: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private func status(of stage: TukStage, current: TukStage, highest: TukStage) -> String {
+    private func status(of stage: FriendStage, current: FriendStage, highest: FriendStage) -> String {
         if stage == current { return "You're here" }
         return stage <= highest ? "Reached" : "Ahead"
     }
@@ -268,11 +272,11 @@ struct ProgressScreen: View {
     private func cardTitle(_ title: String, detail: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.figtree(16, .heavy, relativeTo: .headline))
+                .font(.liftr(16, .semibold, relativeTo: .headline))
                 .foregroundStyle(Palette.ink)
             Spacer()
             Text(detail)
-                .font(.figtree(12, .bold, relativeTo: .caption))
+                .font(.liftr(12, .medium, relativeTo: .caption))
                 .foregroundStyle(Palette.inkSecondary)
         }
         .padding(.horizontal, 2)
@@ -288,7 +292,7 @@ private struct ScoreCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Text("LIFTR Score")
-                    .font(.figtree(13, .heavy, relativeTo: .footnote))
+                    .font(.liftr(13, .semibold, relativeTo: .footnote))
                     .foregroundStyle(Palette.inkSecondary)
                 Spacer()
                 ScoreChangePill(change: progress.scoreChangeThisWeek)
@@ -299,25 +303,25 @@ private struct ScoreCard: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("How it's built")
-                    .font(.figtree(13, .heavy, relativeTo: .footnote))
+                    .font(.liftr(13, .semibold, relativeTo: .footnote))
                     .foregroundStyle(Palette.ink)
                 GeometryReader { proxy in
                     HStack(spacing: 2) {
-                        Palette.green.frame(width: (proxy.size.width - 2) * RecoveryProgress.recentWeight)
-                        Palette.tanStrong
+                        Palette.accent.frame(width: (proxy.size.width - 2) * RecoveryProgress.recentWeight)
+                        Color(hex: 0xC9C1F3)
                     }
                 }
                 .frame(height: 10)
                 .clipShape(Capsule())
                 .accessibilityHidden(true)
                 HStack {
-                    (Text("\(Int(RecoveryProgress.recentWeight * 100))%").font(.figtree(13, .heavy, relativeTo: .footnote)).foregroundColor(Palette.ink)
+                    (Text("\(Int(RecoveryProgress.recentWeight * 100))%").font(.liftr(13, .semibold, relativeTo: .footnote)).foregroundColor(Palette.ink)
                         + Text(" your last 3 months"))
                     Spacer()
-                    (Text("\(Int((1 - RecoveryProgress.recentWeight) * 100))%").font(.figtree(13, .heavy, relativeTo: .footnote)).foregroundColor(Palette.ink)
+                    (Text("\(Int((1 - RecoveryProgress.recentWeight) * 100))%").font(.liftr(13, .semibold, relativeTo: .footnote)).foregroundColor(Palette.ink)
                         + Text(" since day one"))
                 }
-                .font(.figtree(13, relativeTo: .footnote))
+                .font(.liftr(13, relativeTo: .footnote))
                 .foregroundStyle(Palette.inkSecondary)
                 LeafNote(text: "A slip nudges it down a little. It never wipes it out.")
                     .padding(.top, 2)
@@ -330,15 +334,15 @@ private struct ScoreCard: View {
     }
 }
 
-/// The big half-circle gauge, banded by Tuk's five stages.
+/// The big half-circle gauge, banded by the five stages.
 private struct ScoreGauge: View {
     var score: Int
-    var stage: TukStage
+    var stage: FriendStage
     var pointsToNext: Int?
 
     @State private var drawn = 0.0
 
-    private static let bands: [UInt32] = [0xDDD6CA, 0xE6D7B9, 0xDCE5CD, 0xCFE2C2, 0xEFE0B4]
+    private static let bands: [UInt32] = [0xDCD6CC, 0xDAD5E6, 0xCEC8F2, 0xBDB3F2, 0xA89BEE]
     private static let radius: CGFloat = 120
     private static let size = CGSize(width: 300, height: 160)
     private static let center = CGPoint(x: 150, y: 140)
@@ -346,16 +350,16 @@ private struct ScoreGauge: View {
     var body: some View {
         let fraction = RecoveryProgress.fraction(of: score)
         ZStack(alignment: .topLeading) {
-            ForEach(TukStage.allCases) { band in
+            ForEach(FriendStage.allCases) { band in
                 let range = band.scoreRange
                 let from = RecoveryProgress.fraction(of: range.lowerBound)
                 let to = band.next == nil ? 1 : RecoveryProgress.fraction(of: range.upperBound + 1) - 0.006
                 arc(from: from, to: to, color: Color(hex: Self.bands[band.rawValue - 1]), lineWidth: 16, cap: .butt)
             }
-            arc(from: 0, to: drawn, color: Palette.green, lineWidth: 8, cap: .round)
+            arc(from: 0, to: drawn, color: Palette.accent, lineWidth: 8, cap: .round)
             Circle()
                 .fill(Palette.card)
-                .overlay(Circle().strokeBorder(Palette.green, lineWidth: 4))
+                .overlay(Circle().strokeBorder(Palette.accent, lineWidth: 4))
                 .frame(width: 22, height: 22)
                 .position(SemiArc.point(at: drawn, center: Self.center, radius: Self.radius))
 
@@ -366,23 +370,23 @@ private struct ScoreGauge: View {
 
             VStack(spacing: 2) {
                 Text("\(score)")
-                    .font(.figtree(54, .heavy, relativeTo: .largeTitle))
-                    .tracking(-1.6)
+                    .font(.liftr(54, .semibold, relativeTo: .largeTitle))
+                    .tracking(-2.4)
                     .foregroundStyle(Palette.ink)
                     .contentTransition(.numericText(value: Double(score)))
                 Text(stage.title)
-                    .font(.figtree(15, .heavy, relativeTo: .headline))
-                    .foregroundStyle(Palette.green)
+                    .font(.liftr(15, .semibold, relativeTo: .headline))
+                    .foregroundStyle(Palette.accentDeep)
                 if let pointsToNext, let next = stage.next {
                     Text("\(pointsToNext) points to \(next.title)")
-                        .font(.figtree(12, relativeTo: .caption))
+                        .font(.liftr(12, relativeTo: .caption))
                         .foregroundStyle(Palette.inkSecondary)
                 }
             }
             .frame(width: Self.size.width)
             .padding(.top, 60)
         }
-        .font(.figtree(11, .bold, relativeTo: .caption2))
+        .font(.liftr(11, .medium, relativeTo: .caption2))
         .foregroundStyle(Palette.inkSecondary)
         .frame(width: Self.size.width, height: Self.size.height + 11, alignment: .topLeading)
         .onAppear {
@@ -422,18 +426,18 @@ private struct WeeklyTrendCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Your score, week by week")
-                    .font(.figtree(16, .heavy, relativeTo: .headline))
+                    .font(.liftr(16, .semibold, relativeTo: .headline))
                     .foregroundStyle(Palette.ink)
                 Spacer()
                 Text("\(max(weeks.count, 1)) week\(weeks.count == 1 ? "" : "s")")
-                    .font(.figtree(12, .bold, relativeTo: .caption))
+                    .font(.liftr(12, .medium, relativeTo: .caption))
                     .foregroundStyle(Palette.inkSecondary)
             }
             .padding(.horizontal, 2)
 
             if weeks.count < 2 {
-                Text("Your weekly trend shows up after your first week with Tuk.")
-                    .font(.figtree(14, relativeTo: .subheadline))
+                Text("Your weekly trend shows up after your first week of logs.")
+                    .font(.liftr(14, relativeTo: .subheadline))
                     .foregroundStyle(Palette.inkSecondary)
                     .padding(.horizontal, 2)
                     .padding(.vertical, 8)
@@ -478,31 +482,31 @@ private struct WeeklyTrendCard: View {
                     yStart: .value("Floor", low),
                     yEnd: .value("Score", point.score)
                 )
-                .foregroundStyle(Palette.greenSoft.opacity(0.75))
+                .foregroundStyle(Palette.accentSoft.opacity(0.75))
                 .interpolationMethod(.catmullRom)
 
                 LineMark(x: .value("Week", point.label), y: .value("Score", point.score))
-                    .foregroundStyle(Palette.green)
+                    .foregroundStyle(Palette.accent)
                     .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                     .interpolationMethod(.catmullRom)
 
                 PointMark(x: .value("Week", point.label), y: .value("Score", point.score))
                     .symbol {
                         if point.isNow {
-                            Circle().fill(Palette.green).overlay(Circle().stroke(Palette.card, lineWidth: 2.4)).frame(width: 12, height: 12)
+                            Circle().fill(Palette.accent).overlay(Circle().stroke(Palette.card, lineWidth: 2.4)).frame(width: 12, height: 12)
                         } else {
-                            Circle().fill(Palette.card).overlay(Circle().stroke(point.isSlip ? Color(hex: 0xB07A3C) : Palette.green, lineWidth: 2.2)).frame(width: 9, height: 9)
+                            Circle().fill(Palette.card).overlay(Circle().stroke(point.isSlip ? Palette.slip : Palette.accent, lineWidth: 2.2)).frame(width: 9, height: 9)
                         }
                     }
                     .annotation(position: point.isSlip ? .bottom : .top, spacing: 6) {
                         if point.isNow {
                             Text("\(point.score)")
-                                .font(.figtree(12, .heavy, relativeTo: .caption))
+                                .font(.liftr(12, .semibold, relativeTo: .caption))
                                 .foregroundStyle(Palette.ink)
                         } else if point.isSlip, let slipDrop {
                             Text("Slip week, −\(-slipDrop)")
-                                .font(.figtree(11, .heavy, relativeTo: .caption2))
-                                .foregroundStyle(Palette.brown)
+                                .font(.liftr(11, .semibold, relativeTo: .caption2))
+                                .foregroundStyle(Palette.warmDeep)
                                 .fixedSize()
                         }
                     }
@@ -512,16 +516,16 @@ private struct WeeklyTrendCard: View {
         .chartYAxis {
             AxisMarks(position: .leading, values: ticks) { _ in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 1, dash: [3, 4]))
-                    .foregroundStyle(Color(hex: 0xE6DED0))
+                    .foregroundStyle(Color(hex: 0xE7E3F2))
                 AxisValueLabel()
-                    .font(.figtree(10, .bold, relativeTo: .caption2))
+                    .font(.liftr(10, .medium, relativeTo: .caption2))
                     .foregroundStyle(Palette.inkSecondary)
             }
         }
         .chartXAxis {
             AxisMarks { _ in
                 AxisValueLabel()
-                    .font(.figtree(10, .bold, relativeTo: .caption2))
+                    .font(.liftr(10, .medium, relativeTo: .caption2))
                     .foregroundStyle(Palette.inkSecondary)
             }
         }

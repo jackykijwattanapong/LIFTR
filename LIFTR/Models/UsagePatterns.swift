@@ -95,7 +95,7 @@ struct UsagePatterns: Equatable {
             }
         }
 
-        /// Tuk checks in five minutes before the window starts.
+        /// The friend checks in five minutes before the window starts.
         var breatherTime: DateComponents {
             DateComponents(hour: (startHour + 23) % 24, minute: 55)
         }

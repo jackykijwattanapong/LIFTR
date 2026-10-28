@@ -9,6 +9,7 @@ import SwiftUI
 struct LogView: View {
     @Environment(CheckInStore.self) private var store
     @Environment(AppRouter.self) private var router
+    @Environment(Companion.self) private var companion
     @State private var voice = QuickVoiceLog()
     @State private var last: LastLog?
     @State private var didUndo = false
@@ -40,8 +41,8 @@ struct LogView: View {
                 voiceCard
                 if let errorMessage {
                     Text(errorMessage)
-                        .font(.figtree(14, .semibold, relativeTo: .subheadline))
-                        .foregroundStyle(Palette.tanInk)
+                        .font(.liftr(14, .medium, relativeTo: .subheadline))
+                        .foregroundStyle(Palette.warmInk)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 4)
                 }
@@ -50,13 +51,13 @@ struct LogView: View {
                         .id(last.id)
                         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity))
                 } else {
-                    emptyCard
+                    emptyCard(stage: progress.stage)
                         .transition(.opacity)
                 }
                 Button("Log a different day") { showingManualLog = true }
-                    .font(.figtree(14, .bold, relativeTo: .subheadline))
-                    .foregroundStyle(Palette.green)
-                    .padding(.top, 2)
+                    .font(.liftr(14, .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(Palette.accentDeep)
+                    .frame(minHeight: 44)
             }
             .padding(.horizontal, 16)
             .padding(.top, 6)
@@ -74,10 +75,10 @@ struct LogView: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Log it")
-                    .font(.figtree(30, .heavy, relativeTo: .largeTitle))
-                    .tracking(-0.3)
-                Text("One tap. No judgment.\nEach log helps Tuk learn.")
-                    .font(.figtree(15, relativeTo: .body))
+                    .font(.liftr(30, .semibold, relativeTo: .largeTitle))
+                    .tracking(-1)
+                Text("One tap. No judgment.\nEach log helps \(companion.displayName) learn.")
+                    .font(.liftr(15, relativeTo: .body))
                     .foregroundStyle(Palette.inkSecondary)
             }
             Spacer()
@@ -85,12 +86,12 @@ struct LogView: View {
                 router.showingCravingHelp = true
             } label: {
                 Label("Craving help", systemImage: "wind")
-                    .font(.figtree(14, .heavy, relativeTo: .subheadline))
-                    .foregroundStyle(Palette.skyInk)
-                    .padding(.horizontal, 14)
-                    .frame(height: 40)
-                    .background(Palette.sky, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Palette.skyBorder, lineWidth: 1))
+                    .font(.liftr(14, .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(Palette.accentDeep)
+                    .padding(.horizontal, 16)
+                    .frame(height: 44)
+                    .background(Palette.accentSoft, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Palette.accentLine, lineWidth: 1))
             }
             .buttonStyle(.pressable)
             .padding(.top, 4)
@@ -106,10 +107,10 @@ struct LogView: View {
             VStack(spacing: 7) {
                 ProductIcon(product: product)
                 Text(product.title)
-                    .font(.figtree(15, .heavy, relativeTo: .headline))
+                    .font(.liftr(15, .semibold, relativeTo: .headline))
                     .foregroundStyle(Palette.ink)
                 Text("\(count) today")
-                    .font(.figtree(13, .semibold, relativeTo: .footnote))
+                    .font(.liftr(13, .medium, relativeTo: .footnote))
                     .foregroundStyle(Palette.inkSecondary)
                     .contentTransition(.numericText(value: Double(count)))
             }
@@ -130,17 +131,17 @@ struct LogView: View {
         return HStack(spacing: 18) {
             ZStack {
                 if isListening {
-                    PulseRings(color: Palette.greenPulse, size: 88)
+                    PulseRings(color: Palette.accentRing, size: 88)
                 }
                 Button {
                     toggleVoice()
                 } label: {
                     Image(systemName: isListening ? "stop.fill" : "mic")
                         .font(.system(size: isListening ? 26 : 30, weight: .regular))
-                        .foregroundStyle(Palette.onGreen)
+                        .foregroundStyle(Palette.onAccent)
                         .frame(width: 88, height: 88)
-                        .background(Palette.green, in: Circle())
-                        .shadow(color: Palette.green.opacity(0.5), radius: 10, y: 8)
+                        .background(Palette.accent, in: Circle())
+                        .accentShadow()
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel(isListening ? "Stop listening" : "Log by voice")
@@ -150,27 +151,27 @@ struct LogView: View {
             VStack(alignment: .leading, spacing: 5) {
                 if isListening {
                     Text("Listening…")
-                        .font(.figtree(17, .heavy, relativeTo: .headline))
-                        .foregroundStyle(Palette.green)
+                        .font(.liftr(17, .semibold, relativeTo: .headline))
+                        .foregroundStyle(Palette.accent)
                     Text(voice.transcript.isEmpty ? "Say something like “two cigarettes”" : voice.transcript)
-                        .font(.tuk())
-                        .foregroundStyle(Palette.tukInk)
+                        .font(.liftr(15, .medium, relativeTo: .body))
+                        .foregroundStyle(Palette.ink)
                         .lineLimit(3)
                 } else {
                     Text("Or just say it")
-                        .font(.figtree(17, .heavy, relativeTo: .headline))
+                        .font(.liftr(17, .semibold, relativeTo: .headline))
                         .foregroundStyle(Palette.ink)
                     if case let .failed(message) = voice.state {
                         Text(message)
-                            .font(.figtree(13, relativeTo: .footnote))
-                            .foregroundStyle(Palette.tanInk)
+                            .font(.liftr(13, relativeTo: .footnote))
+                            .foregroundStyle(Palette.warmInk)
                     } else {
                         Text("Tap the mic and talk, like:")
-                            .font(.figtree(13, relativeTo: .footnote))
+                            .font(.liftr(13, relativeTo: .footnote))
                             .foregroundStyle(Palette.inkSecondary)
                         Text("“I smoked three cigarettes”")
-                            .font(.tuk())
-                            .foregroundStyle(Palette.tukInk)
+                            .font(.liftr(15, .medium, relativeTo: .body))
+                            .foregroundStyle(Palette.accentDeep)
                     }
                 }
             }
@@ -237,7 +238,7 @@ struct LogView: View {
 
     // MARK: - Cards
 
-    private func confirmation(_ entry: LastLog, stage: TukStage) -> some View {
+    private func confirmation(_ entry: LastLog, stage: FriendStage) -> some View {
         let today = entry.product == .cigarette ? (store.progress.cigarettesToday ?? 0)
             : entry.product == .vape ? store.progress.vapesToday : store.progress.pouchesToday
         let title: String
@@ -248,7 +249,7 @@ struct LogView: View {
             line = "Got it, \(entry.count == 1 ? "one" : "\(entry.count)"). Thanks for being honest. What was going on?"
         case (.cigarette, false):
             title = "Logged · \(today) today"
-            line = "I had one with you. What set it off?"
+            line = "I felt that one. The air got a little hazy. What set it off?"
         case (.vape, false):
             title = "Vape logged · \(today) today"
             line = "Noted, no judgment. What was going on?"
@@ -256,23 +257,27 @@ struct LogView: View {
             title = "Pouch logged · \(today) today"
             line = "Noted. What was going on right before?"
         }
-        // Tuk smokes along after a cigarette or vape, like the design's stage-1 loop.
-        let tukStage: TukStage = entry.product == .pouch ? stage : .smoking
+        // A cigarette or vape shows the street one step hazier. Never back to the start.
+        let shown: FriendStage = entry.product == .pouch ? stage : (stage.previous ?? .smoking)
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                TukView(stage: tukStage)
-                    .frame(width: 92, height: 92)
+                CityView(stage: shown, framing: .thumbnail)
                     .frame(width: 96, height: 96)
-                    .background(Palette.paper, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay(alignment: .bottom) {
+                        FriendView(stage: shown, mode: .still)
+                            .frame(width: 53, height: 82)
+                            .padding(.bottom, 4)
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title)
-                        .font(.figtree(17, .heavy, relativeTo: .headline))
+                        .font(.liftr(17, .semibold, relativeTo: .headline))
                         .foregroundStyle(Palette.ink)
                     Text(line)
-                        .font(.tuk())
-                        .foregroundStyle(Palette.tukInk)
+                        .font(.liftr(15, relativeTo: .body))
+                        .foregroundStyle(Palette.inkBody)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -287,22 +292,22 @@ struct LogView: View {
 
             if let trigger = entry.trigger {
                 (Text("Noted: \(trigger.lowercased()). We'll look at it together in ")
-                    + Text("Coach").font(.figtree(14, .heavy, relativeTo: .subheadline)).foregroundColor(Palette.green)
+                    + Text("Coach").font(.liftr(14, .semibold, relativeTo: .subheadline)).foregroundColor(Palette.accentDeep)
                     + Text("."))
-                    .font(.figtree(14, relativeTo: .subheadline))
+                    .font(.liftr(14, relativeTo: .subheadline))
                     .foregroundStyle(Palette.ink)
                     .onTapGesture { router.tab = .coach }
                     .transition(.opacity)
             }
 
             HStack(spacing: 10) {
-                LeafNote(text: "A slip moves Tuk back one step at most. Never to the start.")
+                LeafNote(text: "A slip moves \(companion.displayName) back one step at most. Never to the start.")
                 Spacer(minLength: 0)
                 Button("Undo") { undo(entry) }
-                    .font(.figtree(14, .heavy, relativeTo: .subheadline))
-                    .foregroundStyle(Palette.green)
+                    .font(.liftr(14, .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(Palette.accentDeep)
                     .padding(.horizontal, 12)
-                    .frame(height: 36)
+                    .frame(height: 44)
             }
             .padding(.top, 10)
             .overlay(alignment: .top) {
@@ -316,20 +321,20 @@ struct LogView: View {
         .animation(.easeOut(duration: 0.25), value: entry.trigger)
     }
 
-    private var emptyCard: some View {
+    private func emptyCard(stage: FriendStage) -> some View {
         HStack(spacing: 12) {
-            TukStage.cuttingDown.image
-                .resizable()
-                .scaledToFit()
-                .frame(width: 72, height: 72)
+            FriendView(stage: stage)
+                .frame(width: 54, height: 84)
+                .frame(width: 56)
                 .accessibilityHidden(true)
             Text(didUndo ? "Undone. I'm here whenever you need to log." : "I'm here whenever you need to log.")
-                .font(.tuk())
-                .foregroundStyle(Palette.tukInk)
+                .font(.liftr(15, relativeTo: .body))
+                .foregroundStyle(Palette.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(16)
-        .background(Palette.paper, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }
 
@@ -343,7 +348,7 @@ struct ProductIcon: View {
             Canvas { context, size in
                 let scale = size.width / 32
                 context.scaleBy(x: scale, y: scale)
-                let ink = Color(hex: 0x2E2823)
+                let ink = Palette.ink
                 switch product {
                 case .cigarette:
                     var smoke = Path()
@@ -354,22 +359,22 @@ struct ProductIcon: View {
                     context.rotate(by: .degrees(-28))
                     context.translateBy(x: -16, y: -17)
                     let body = Path(roundedRect: CGRect(x: 3, y: 14.5, width: 25, height: 5.4), cornerRadius: 2.2)
-                    context.fill(body, with: .color(Color(hex: 0xFFFEFB)))
-                    context.stroke(body, with: .color(ink), lineWidth: 1.6)
+                    context.fill(body, with: .color(.white))
+                    context.stroke(body, with: .color(ink), lineWidth: 1.5)
                     let filter = Path(roundedRect: CGRect(x: 3, y: 14.5, width: 7.5, height: 5.4), cornerRadius: 1.8)
                     context.fill(filter, with: .color(Color(hex: 0xE8C69A)))
-                    context.stroke(filter, with: .color(ink), lineWidth: 1.4)
+                    context.stroke(filter, with: .color(ink), lineWidth: 1.3)
                     context.fill(Path(roundedRect: CGRect(x: 25, y: 15, width: 3, height: 4.4), cornerRadius: 1.2), with: .color(Color(hex: 0xF2A65A)))
                 case .vape:
                     context.translateBy(x: 16, y: 16)
                     context.rotate(by: .degrees(32))
                     context.translateBy(x: -16, y: -16)
                     let body = Path(roundedRect: CGRect(x: 12, y: 2.5, width: 8, height: 27), cornerRadius: 4)
-                    context.fill(body, with: .color(Color(hex: 0xA9C8E6)))
-                    context.stroke(body, with: .color(ink), lineWidth: 1.6)
+                    context.fill(body, with: .color(Color(hex: 0xA9B8EE)))
+                    context.stroke(body, with: .color(ink), lineWidth: 1.5)
                     let tip = Path(roundedRect: CGRect(x: 13.4, y: 2.5, width: 5.2, height: 6), cornerRadius: 2.4)
-                    context.fill(tip, with: .color(Color(hex: 0xF2ECE0)))
-                    context.stroke(tip, with: .color(ink), lineWidth: 1.4)
+                    context.fill(tip, with: .color(Color(hex: 0xF1EFF8)))
+                    context.stroke(tip, with: .color(ink), lineWidth: 1.3)
                     context.fill(Path(ellipseIn: CGRect(x: 14.5, y: 19.5, width: 3, height: 3)), with: .color(ink))
                 case .pouch:
                     var side = Path()
@@ -377,11 +382,11 @@ struct ProductIcon: View {
                     side.addLine(to: CGPoint(x: 5, y: 19))
                     side.addCurve(to: CGPoint(x: 27, y: 19), control1: CGPoint(x: 5, y: 25.7), control2: CGPoint(x: 27, y: 25.7))
                     side.addLine(to: CGPoint(x: 27, y: 13.5))
-                    context.fill(side, with: .color(Color(hex: 0xBFD3B6)))
-                    context.stroke(side, with: .color(ink), style: StrokeStyle(lineWidth: 1.6, lineJoin: .round))
+                    context.fill(side, with: .color(Color(hex: 0xC9C0F2)))
+                    context.stroke(side, with: .color(ink), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
                     let lid = Path(ellipseIn: CGRect(x: 5, y: 8.5, width: 22, height: 10))
-                    context.fill(lid, with: .color(Color(hex: 0xE3EBDD)))
-                    context.stroke(lid, with: .color(ink), lineWidth: 1.6)
+                    context.fill(lid, with: .color(Color(hex: 0xE6E1FA)))
+                    context.stroke(lid, with: .color(ink), lineWidth: 1.5)
                     var mark = Path()
                     mark.move(to: CGPoint(x: 11, y: 13.6))
                     mark.addCurve(to: CGPoint(x: 21, y: 13.6), control1: CGPoint(x: 13, y: 12), control2: CGPoint(x: 19, y: 12))
@@ -396,9 +401,9 @@ struct ProductIcon: View {
 
     private var background: Color {
         switch product {
-        case .cigarette: Palette.tan
-        case .vape: Palette.blueSoft
-        case .pouch: Palette.greenSoft
+        case .cigarette: Color(hex: 0xF3EEE6)
+        case .vape: Color(hex: 0xE8ECFB)
+        case .pouch: Palette.accentSoft
         }
     }
 }

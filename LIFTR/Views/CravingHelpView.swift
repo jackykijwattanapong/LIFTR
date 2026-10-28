@@ -6,25 +6,16 @@
 import SwiftData
 import SwiftUI
 
-/// Craving help: one minute of breathing with Tuk, a voice note from someone who cares,
-/// or a quick talk with Tuk.
+/// Craving help: one minute of breathing with your friend, a voice note from someone who cares,
+/// a quick talk with your friend, or a professional.
 struct CravingHelpView: View {
     enum Phase {
         case idle, breatheIn, hold, breatheOut, done
-
-        var label: String {
-            switch self {
-            case .idle: "Breathe with Tuk"
-            case .breatheIn: "Breathe in…"
-            case .hold: "Hold"
-            case .breatheOut: "And out, slowly…"
-            case .done: "Nice. That was one minute."
-            }
-        }
     }
 
     @Environment(CheckInStore.self) private var store
     @Environment(AppRouter.self) private var router
+    @Environment(Companion.self) private var companion
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Encouragement.createdAt, order: .reverse) private var encouragements: [Encouragement]
 
@@ -44,29 +35,43 @@ struct CravingHelpView: View {
                 header
                 VStack(spacing: 6) {
                     Text("You're okay.\nLet's ride this one out.")
-                        .font(.figtree(25, .heavy, relativeTo: .title))
-                        .tracking(-0.25)
+                        .font(.liftr(26, .semibold, relativeTo: .title))
+                        .tracking(-0.9)
                         .multilineTextAlignment(.center)
                         .foregroundStyle(Palette.ink)
                     Text("Cravings usually pass in a few minutes.")
-                        .font(.figtree(15, relativeTo: .body))
-                        .foregroundStyle(Color(hex: 0x4B5560))
+                        .font(.liftr(15, relativeTo: .body))
+                        .foregroundStyle(Palette.inkBody)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 2)
+                        .background(Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 breathingCircle(stage: stage)
                 VStack(spacing: 6) {
                     startButton
                     Text("In for 4 · hold for 1 · out for 5")
-                        .font(.figtree(13, relativeTo: .footnote))
-                        .foregroundStyle(Color(hex: 0x4B5560))
+                        .font(.liftr(13, relativeTo: .footnote))
+                        .foregroundStyle(Palette.inkSecondary)
                 }
                 otherHelp(stage: stage)
                     .padding(.top, 4)
+                NavigationLink {
+                    CareView()
+                } label: {
+                    Label("Need more support? Talk to a professional", systemImage: "cross.case")
+                        .font(.liftr(14, .semibold, relativeTo: .subheadline))
+                        .foregroundStyle(Palette.accentDeep)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.pressable)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
-        .background { background }
+        .background(alignment: .top) { cityBackdrop(stage: stage) }
+        .toolbar(.hidden, for: .navigationBar)
         .onDisappear {
             breathing?.cancel()
             player.stop()
@@ -76,21 +81,13 @@ struct CravingHelpView: View {
     private var header: some View {
         ZStack {
             Text("Craving help")
-                .font(.figtree(15, .heavy, relativeTo: .headline))
-                .foregroundStyle(Palette.skyInk)
+                .font(.liftr(14, .semibold, relativeTo: .headline))
+                .foregroundStyle(Palette.accentInk)
+                .padding(.horizontal, 14)
+                .frame(height: 30)
+                .background(Color.white.opacity(0.88), in: Capsule())
             HStack {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(Palette.ink)
-                        .frame(width: 44, height: 44)
-                        .background(Color(hex: 0xFFFEFB, opacity: 0.9), in: Circle())
-                        .overlay(Circle().strokeBorder(Color(hex: 0xD5E0EA), lineWidth: 1))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel("Close")
+                CircleIconButton(systemImage: "xmark", label: "Close", fill: Color.white.opacity(0.9)) { dismiss() }
                 Spacer()
             }
         }
@@ -98,27 +95,39 @@ struct CravingHelpView: View {
         .padding(.top, 6)
     }
 
-    private func breathingCircle(stage: TukStage) -> some View {
+    private func label(for phase: Phase) -> String {
+        switch phase {
+        case .idle: "Breathe with \(companion.displayName)"
+        case .breatheIn: "Breathe in…"
+        case .hold: "Hold"
+        case .breatheOut: "And out, slowly…"
+        case .done: "Nice. That was one minute."
+        }
+    }
+
+    private func breathingCircle(stage: FriendStage) -> some View {
         VStack(spacing: 0) {
-            ZStack {
+            ZStack(alignment: .top) {
                 Circle()
                     .fill(RadialGradient(colors: [.white.opacity(0.95), .white.opacity(0)], center: .center, startRadius: 0, endRadius: 83))
                     .frame(width: 236, height: 236)
                     .scaleEffect(0.7 + 0.4 * glow)
-                    .opacity(0.7 * glow)
+                    .opacity(0.75 * glow)
                 Circle()
                     .fill(Color.white.opacity(0.55))
-                    .overlay(Circle().strokeBorder(Palette.blueRing, lineWidth: 1.5))
+                    .overlay(Circle().strokeBorder(Palette.accentRing, lineWidth: 1.5))
                     .frame(width: 224, height: 224)
                     .scaleEffect(ringScale)
-                TukView(stage: stage, mode: isRunning ? .breathe : .loop)
-                    .frame(width: 176, height: 176)
+                    .padding(.top, 6)
+                FriendView(stage: stage, mode: isRunning ? .breathe : .idle)
+                    .frame(width: 128, height: 200)
+                    .padding(.top, 20)
             }
-            .frame(height: 240)
+            .frame(height: 232)
 
-            Text(phase.label)
-                .font(.figtree(21, .heavy, relativeTo: .title2))
-                .foregroundStyle(Palette.skyInk)
+            Text(label(for: phase))
+                .font(.liftr(21, .semibold, relativeTo: .title2))
+                .foregroundStyle(Palette.accentInk)
                 .frame(height: 30)
                 .id(phase)
                 .transition(.opacity)
@@ -133,14 +142,15 @@ struct CravingHelpView: View {
         } label: {
             Label(isRunning ? "Pause" : (phase == .done ? "Again · 1 minute" : "Start · 1 minute"),
                   systemImage: isRunning ? "pause.fill" : "play.fill")
-                .font(.figtree(16, .heavy, relativeTo: .headline))
-                .foregroundStyle(isRunning ? Palette.skyInk : .white)
+                .font(.liftr(16, .semibold, relativeTo: .headline))
+                .foregroundStyle(isRunning ? Palette.accentDeep : Palette.onAccent)
                 .padding(.horizontal, 28)
                 .frame(height: 52)
-                .background(isRunning ? Color(hex: 0xFFFEFB, opacity: 0.9) : Palette.blueButton, in: Capsule())
+                .background(isRunning ? Color.white : Palette.accent, in: Capsule())
                 .overlay {
-                    if isRunning { Capsule().strokeBorder(Palette.blueRing, lineWidth: 1.5) }
+                    if isRunning { Capsule().strokeBorder(Palette.accentRing, lineWidth: 1.5) }
                 }
+                .accentShadow(!isRunning)
         }
         .buttonStyle(.pressable)
     }
@@ -187,7 +197,7 @@ struct CravingHelpView: View {
 
     // MARK: - Other things that help
 
-    private func otherHelp(stage: TukStage) -> some View {
+    private func otherHelp(stage: FriendStage) -> some View {
         VStack(spacing: 0) {
             if let note = encouragements.first(where: { $0.kind == .voice }) {
                 voiceNoteRow(note)
@@ -208,15 +218,15 @@ struct CravingHelpView: View {
         let name = note.member?.name ?? "Someone"
         let isPlaying = player.isPlaying(note.fileURL)
         return HStack(spacing: 12) {
-            InitialAvatar(name: name, color: note.member?.avatarColor ?? Palette.tan, size: 44)
+            InitialAvatar(name: name, color: note.member?.avatarColor ?? Palette.familyAvatar, size: 44)
             VStack(alignment: .leading, spacing: 5) {
                 Text("\(name) left you a voice note")
-                    .font(.figtree(14, .heavy, relativeTo: .subheadline))
+                    .font(.liftr(14, .semibold, relativeTo: .subheadline))
                     .foregroundStyle(Palette.ink)
                 HStack(spacing: 8) {
                     WaveformBars(count: 28, progress: isPlaying ? player.progress : 0)
                     Text((note.duration ?? 0).minutesAndSeconds)
-                        .font(.figtree(13, .bold, relativeTo: .footnote))
+                        .font(.liftr(13, .medium, relativeTo: .footnote))
                         .foregroundStyle(Palette.inkSecondary)
                 }
             }
@@ -237,12 +247,12 @@ struct CravingHelpView: View {
             EncouragementPhoto(item: photo, size: 44)
             VStack(alignment: .leading, spacing: 3) {
                 Text("\(photo.member?.name ?? "Someone") sent you a photo")
-                    .font(.figtree(14, .heavy, relativeTo: .subheadline))
+                    .font(.liftr(14, .semibold, relativeTo: .subheadline))
                     .foregroundStyle(Palette.ink)
                 if let caption = photo.caption {
                     Text("“\(caption)”")
-                        .font(.tuk(14))
-                        .foregroundStyle(Palette.tukInk)
+                        .font(.bubble(14))
+                        .foregroundStyle(Palette.inkBody)
                 }
             }
             Spacer(minLength: 0)
@@ -259,14 +269,14 @@ struct CravingHelpView: View {
             HStack(spacing: 12) {
                 Image(systemName: "person.2")
                     .font(.system(size: 18))
-                    .foregroundStyle(Palette.brown)
+                    .foregroundStyle(Palette.accentDeep)
                     .frame(width: 44, height: 44)
-                    .background(Palette.tan, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Hear from your circle")
-                        .font(.figtree(16, .heavy, relativeTo: .headline))
+                        .font(.liftr(16, .semibold, relativeTo: .headline))
                     Text("Save a voice note from someone who cares")
-                        .font(.figtree(13, relativeTo: .footnote))
+                        .font(.liftr(13, relativeTo: .footnote))
                         .foregroundStyle(Palette.inkSecondary)
                 }
                 Spacer(minLength: 0)
@@ -282,25 +292,25 @@ struct CravingHelpView: View {
         .buttonStyle(.plain)
     }
 
-    private func talkRow(stage: TukStage) -> some View {
+    private func talkRow(stage: FriendStage) -> some View {
         HStack(spacing: 12) {
-            TukAvatar(stage: stage)
+            FriendAvatar(stage: stage)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Talk to Tuk")
-                    .font(.figtree(16, .heavy, relativeTo: .headline))
+                Text("Talk to \(companion.displayName)")
+                    .font(.liftr(16, .semibold, relativeTo: .headline))
                     .foregroundStyle(Palette.ink)
                 Text(CoachView.allowsTyping ? "Say it out loud, or type it" : "Say it out loud")
-                    .font(.figtree(13, relativeTo: .footnote))
+                    .font(.liftr(13, relativeTo: .footnote))
                     .foregroundStyle(Palette.inkSecondary)
             }
             Spacer(minLength: 0)
             HStack(spacing: 8) {
-                roundButton("mic", label: "Talk to Tuk by voice") {
+                roundButton("mic", label: "Talk to \(companion.displayName) by voice") {
                     noteCraving()
                     router.openCoach(voice: true)
                 }
                 if CoachView.allowsTyping {
-                    roundButton("bubble.left", label: "Chat with Tuk") {
+                    roundButton("bubble.left", label: "Chat with \(companion.displayName)") {
                         noteCraving()
                         router.openCoach(voice: false)
                     }
@@ -315,57 +325,38 @@ struct CravingHelpView: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(Palette.green)
+                .foregroundStyle(Palette.accentDeep)
                 .frame(width: 44, height: 44)
-                .background(Palette.greenSoft, in: Circle())
+                .background(Palette.accentSoft, in: Circle())
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(label)
     }
 
-    private var background: some View {
-        LinearGradient(
-            stops: [
-                .init(color: Color(hex: 0xD7E6F3), location: 0),
-                .init(color: Color(hex: 0xE7EFF5), location: 0.4),
-                .init(color: Palette.background, location: 0.76),
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .overlay(alignment: .top) {
-            SkyClouds()
-                .frame(height: 420)
-        }
-        .ignoresSafeArea()
-    }
-}
-
-/// The two soft clouds behind craving help.
-private struct SkyClouds: View {
-    var body: some View {
-        Canvas { context, size in
-            let scale = size.width / 390
-            context.scaleBy(x: scale, y: scale)
-            for offset in [CGSize(width: 0, height: 0), CGSize(width: 304, height: 90)] {
-                var cloud = Path()
-                cloud.move(to: CGPoint(x: 18, y: 262))
-                cloud.addCurve(to: CGPoint(x: 14, y: 248), control1: CGPoint(x: 9, y: 262), control2: CGPoint(x: 7, y: 252))
-                cloud.addCurve(to: CGPoint(x: 31, y: 241), control1: CGPoint(x: 14, y: 239), control2: CGPoint(x: 25, y: 235))
-                cloud.addCurve(to: CGPoint(x: 54, y: 239), control1: CGPoint(x: 35, y: 232), control2: CGPoint(x: 49, y: 231))
-                cloud.addCurve(to: CGPoint(x: 68, y: 250), control1: CGPoint(x: 62, y: 236), control2: CGPoint(x: 71, y: 242))
-                cloud.addCurve(to: CGPoint(x: 68, y: 262), control1: CGPoint(x: 76, y: 251), control2: CGPoint(x: 77, y: 262))
-                cloud.closeSubpath()
-                let placed = cloud.applying(CGAffineTransform(translationX: offset.width, y: offset.height))
-                context.fill(placed, with: .color(.white.opacity(0.85)))
-                context.stroke(placed, with: .color(Color(hex: 0x2E2823, opacity: 0.5)), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
+    /// The friend's street behind the top of the screen, fading into the page.
+    private func cityBackdrop(stage: FriendStage) -> some View {
+        CityView(stage: stage, framing: .craving)
+            .frame(height: 500)
+            .overlay {
+                LinearGradient(
+                    stops: [
+                        .init(color: Palette.background.opacity(0.25), location: 0),
+                        .init(color: Palette.background.opacity(0), location: 0.22),
+                        .init(color: Palette.background.opacity(0), location: 0.52),
+                        .init(color: Palette.background.opacity(0.92), location: 0.86),
+                        .init(color: Palette.background, location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
             }
-        }
-        .accessibilityHidden(true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Palette.background)
+            .ignoresSafeArea()
     }
 }
 
-/// Round green play / pause button.
+/// Round purple play / pause button.
 struct PlayButton: View {
     var isPlaying: Bool
     var action: () -> Void
@@ -374,9 +365,9 @@ struct PlayButton: View {
         Button(action: action) {
             Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                 .font(.system(size: 16))
-                .foregroundStyle(Palette.onGreen)
+                .foregroundStyle(Palette.onAccent)
                 .frame(width: 44, height: 44)
-                .background(Palette.green, in: Circle())
+                .background(Palette.accent, in: Circle())
         }
         .buttonStyle(.pressable)
     }
@@ -390,11 +381,10 @@ struct InitialAvatar: View {
 
     var body: some View {
         Text(name.first.map { String($0).uppercased() } ?? "?")
-            .font(.figtree(size * 0.38, .heavy, relativeTo: .headline))
-            .foregroundStyle(Palette.tanInk)
+            .font(.liftr(size * 0.38, .semibold, relativeTo: .headline))
+            .foregroundStyle(Palette.warmInk)
             .frame(width: size, height: size)
             .background(color, in: Circle())
-            .overlay(Circle().strokeBorder(Palette.outline, lineWidth: 1.5))
             .accessibilityHidden(true)
     }
 }

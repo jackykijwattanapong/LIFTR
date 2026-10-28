@@ -17,19 +17,20 @@ final class CoachThread {
         var isFromUser: Bool {
             switch kind {
             case .me, .voice: true
-            case .tuk, .note, .separator: false
+            case .friend, .note, .separator: false
             }
         }
 
-        var isFromTuk: Bool {
-            if case .tuk = kind { return true }
+        var isFromFriend: Bool {
+            if case .friend = kind { return true }
             return false
         }
     }
 
     enum Kind: Equatable {
         case separator(String)
-        case tuk(String, Attachment?)
+        /// Something the friend said, with an optional card under it.
+        case friend(String, Attachment?)
         case me(String)
         /// Something the user said on a voice call.
         case voice(String)
@@ -69,23 +70,23 @@ final class CoachThread {
 
     var hasStarted: Bool { !items.isEmpty }
 
-    /// Tuk opens with what stands out in the week, if anything does.
-    func start(patterns: UsagePatterns, reminders: Reminders) {
+    /// The friend opens with what stands out in the week, if anything does.
+    func start(patterns: UsagePatterns, reminders: Reminders, name: String) {
         guard items.isEmpty else { return }
         items.append(Item(kind: .separator("Today · \(Date.now.formatted(date: .omitted, time: .shortened))")))
 
         guard let window = patterns.toughestWindowThisWeek else {
-            items.append(Item(kind: .tuk("Hi, I'm Coach Tuk. I learn only from your logs, so log a few times this week and I'll look for patterns with you.", nil)))
-            items.append(Item(kind: .tuk("How's today going?", nil)))
+            items.append(Item(kind: .friend("Hi, I'm Coach \(name). I learn only from your logs, so log a few times this week and I'll look for patterns with you.", nil)))
+            items.append(Item(kind: .friend("How's today going?", nil)))
             return
         }
 
         let insight = Insight(window: window, counts: patterns.last7Days, total: patterns.totalLast7Days, pattern: patterns.weekPattern)
-        items.append(Item(kind: .tuk("I looked at your week. One window stands out:", .insight(insight))))
+        items.append(Item(kind: .friend("I looked at your week. One window stands out:", .insight(insight))))
         if reminders.breatherEnabled, reminders.breatherWindow == window {
-            items.append(Item(kind: .tuk("I'll keep checking in just before then. How's today going?", nil)))
+            items.append(Item(kind: .friend("I'll keep checking in just before then. How's today going?", nil)))
         } else {
-            items.append(Item(kind: .tuk("What usually happens around then? Want me to check in just before, on weekdays?", nil)))
+            items.append(Item(kind: .friend("What usually happens around then? Want me to check in just before, on weekdays?", nil)))
             offeredWindow = window
             suggestions = Suggestion.allCases
         }
@@ -103,7 +104,7 @@ final class CoachThread {
         suggestions = []
     }
 
-    /// Shows the typing dots for a moment, then Tuk's reply.
+    /// Shows the typing dots for a moment, then the friend's reply.
     func reply(_ kind: Kind, after seconds: Double = 1.1) async {
         isTyping = true
         try? await Task.sleep(for: .seconds(seconds))
@@ -119,7 +120,7 @@ final class CoachThread {
     var chatHistory: [CoachMessage] {
         let messages = items.compactMap { item -> CoachMessage? in
             switch item.kind {
-            case let .tuk(text, _): return CoachMessage(fromUser: false, text: text)
+            case let .friend(text, _): return CoachMessage(fromUser: false, text: text)
             case let .me(text), let .voice(text): return CoachMessage(fromUser: true, text: text)
             case .separator, .note: return nil
             }

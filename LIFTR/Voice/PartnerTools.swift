@@ -138,7 +138,7 @@ struct ProgressReport: Encodable {
         scoreChangeThisWeek = progress.scoreChangeThisWeek
         tukStage = progress.stage.title
         tukStageNumber = progress.stage.rawValue
-        petName = TukStage.name
+        petName = Companion.savedName
         petMood = progress.stage.mood
     }
 }

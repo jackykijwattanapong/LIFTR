@@ -45,10 +45,10 @@ struct RecoveryProgress: Equatable {
     var scoreWeekAgo: Int?
     /// The score at the same weekday for each of the last six weeks, oldest first, ending today.
     var weeklyScores: [WeekScore]
-    /// Where Tuk is. Follows the score, but a slip only moves Tuk back one stage at most.
-    var stage: TukStage
-    /// The furthest stage Tuk has reached.
-    var highestStage: TukStage
+    /// Where the friend is. Follows the score, but a slip only moves them back one stage at most.
+    var stage: FriendStage
+    /// The furthest stage the friend has reached.
+    var highestStage: FriendStage
 
     static let minScore = 300
     static let maxScore = 850
@@ -119,14 +119,14 @@ struct RecoveryProgress: Equatable {
                 .map { WeekScore(weeksAgo: weeksAgo, score: $0) }
         }
 
-        highestStage = history.values.map(TukStage.init(score:)).max() ?? .smoking
+        highestStage = history.values.map(FriendStage.init(score:)).max() ?? .smoking
         stage = Self.stage(score: score, highestStage: highestStage)
     }
 
     /// Points this week, or nil in the first week.
     var scoreChangeThisWeek: Int? { scoreWeekAgo.map { score - $0 } }
 
-    /// Points until Tuk reaches the next stage, or nil at the top.
+    /// Points until the friend reaches the next stage, or nil at the top.
     var pointsToNextStage: Int? { stage.next.map { max($0.scoreRange.lowerBound - score, 0) } }
 
     /// Days since the first log, counting that day as day 1.
@@ -164,11 +164,11 @@ struct RecoveryProgress: Equatable {
         return minScore + Int((Double(maxScore - minScore) * weighted).rounded())
     }
 
-    /// Tuk follows the score, but never drops more than one stage below the best stage reached,
+    /// The friend follows the score, but never drops more than one stage below the best stage reached,
     /// and never goes back to the start once it has left it.
-    static func stage(score: Int, highestStage: TukStage) -> TukStage {
+    static func stage(score: Int, highestStage: FriendStage) -> FriendStage {
         let floor = max(highestStage.previous ?? .smoking, min(highestStage, .cuttingDown))
-        return max(TukStage(score: score), floor)
+        return max(FriendStage(score: score), floor)
     }
 
     /// The score at the end of every day from the first log through `today`.

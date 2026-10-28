@@ -10,18 +10,31 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(Companion.self) private var companion
 
     var body: some View {
+        Group {
+            if companion.hasFinishedSetup {
+                tabs
+            } else {
+                OnboardingFlow()
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.35), value: companion.hasFinishedSetup)
+    }
+
+    private var tabs: some View {
         @Bindable var router = router
-        TabView(selection: $router.tab) {
+        return TabView(selection: $router.tab) {
             HomeView()
                 .tag(AppRouter.Tab.home)
                 .toolbar(.hidden, for: .tabBar)
-            LogView()
-                .tag(AppRouter.Tab.log)
-                .toolbar(.hidden, for: .tabBar)
             CoachView()
                 .tag(AppRouter.Tab.coach)
+                .toolbar(.hidden, for: .tabBar)
+            LogView()
+                .tag(AppRouter.Tab.log)
                 .toolbar(.hidden, for: .tabBar)
             ProgressScreen()
                 .tag(AppRouter.Tab.progress)
@@ -36,7 +49,9 @@ struct ContentView: View {
                 .ignoresSafeArea(.keyboard)
         }
         .fullScreenCover(isPresented: $router.showingCravingHelp) {
-            CravingHelpView()
+            NavigationStack {
+                CravingHelpView()
+            }
         }
     }
 }
@@ -52,5 +67,6 @@ struct ContentView: View {
         .environment(CheckInPartner(store: store))
         .environment(AppRouter())
         .environment(Reminders())
+        .environment(Companion())
         .modelContainer(container)
 }

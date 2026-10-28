@@ -5,7 +5,8 @@
 
 import SwiftUI
 
-/// Coach Tuk: type, or talk out loud with the ElevenLabs voice partner. Learns only from your logs.
+/// Coach: talk out loud with the ElevenLabs voice partner (or type, when that's switched on).
+/// Learns only from your logs. Voice calls are folded into the thread when they end.
 struct CoachView: View {
     enum Mode { case text, voice }
 
@@ -16,15 +17,15 @@ struct CoachView: View {
     @Environment(CheckInPartner.self) private var partner
     @Environment(Reminders.self) private var reminders
     @Environment(AppRouter.self) private var router
+    @Environment(Companion.self) private var companion
 
     @State private var thread = CoachThread()
     @State private var mode = CoachView.allowsTyping ? Mode.text : Mode.voice
     @State private var draft = ""
     /// Lines from the current or last voice call that aren't in the thread yet.
     @State private var showsCallLines = false
-    /// Tuk's replies that have finished appearing, so they don't type out again
-    /// after the thinking dots.
-    @State private var revealedTukIDs: Set<String> = []
+    /// Friend replies that have finished appearing, so they don't type out again.
+    @State private var revealedFriendIDs: Set<String> = []
     /// Set when a voice call ends, to show where the day stands.
     @State private var showsDayCard = false
     @FocusState private var isTyping: Bool
@@ -39,7 +40,8 @@ struct CoachView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if Self.allowsTyping { header }
+            header
+            Palette.cardBorder.frame(height: 1)
             conversation
         }
         .background(Palette.background)
@@ -62,7 +64,7 @@ struct CoachView: View {
             .background(Palette.background)
         }
         .onAppear {
-            thread.start(patterns: store.patterns, reminders: reminders)
+            thread.start(patterns: store.patterns, reminders: reminders, name: companion.displayName)
             handleRouterRequests()
         }
         .onChange(of: router.coachStartsVoice) { handleRouterRequests() }
@@ -80,32 +82,66 @@ struct CoachView: View {
     // MARK: - Header
 
     private var header: some View {
-        HStack(spacing: 12) {
-            Spacer(minLength: 0)
-            HStack(spacing: 0) {
-                segment("Text", isOn: mode == .text) { switchMode(.text) }
-                segment("Voice", isOn: mode == .voice) { switchMode(.voice) }
+        let stage = max(store.progress.stage, .cuttingDown)
+        let isActive = partner.status == .speaking || partner.status == .listening
+        return HStack(spacing: 12) {
+            ZStack {
+                if isActive {
+                    PulseRings(color: partner.status == .speaking ? Palette.accentRing : Palette.accentLine, size: 48)
+                        .frame(width: 48, height: 48)
+                }
+                FriendAvatar(stage: stage, size: 48)
             }
-            .padding(3)
-            .background(Palette.sandDeep, in: Capsule())
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Type or talk")
+            .frame(width: 48, height: 48)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Coach \(companion.displayName)")
+                    .font(.liftr(18, .semibold, relativeTo: .headline))
+                    .tracking(-0.4)
+                    .foregroundStyle(Palette.ink)
+                Text(statusLine)
+                    .font(.liftr(13, relativeTo: .footnote))
+                    .foregroundStyle(Palette.inkSecondary)
+                    .contentTransition(.opacity)
+            }
+            Spacer(minLength: 0)
+            if Self.allowsTyping {
+                HStack(spacing: 0) {
+                    segment("Text", isOn: mode == .text) { switchMode(.text) }
+                    segment("Voice", isOn: mode == .voice) { switchMode(.voice) }
+                }
+                .padding(3)
+                .background(Palette.segment, in: Capsule())
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Type or talk")
+            }
         }
         .padding(.horizontal, 16)
-        .frame(height: 48)
+        .frame(height: 56)
         .padding(.top, 4)
+        .padding(.bottom, 6)
+        .animation(.easeOut(duration: 0.2), value: isActive)
+    }
+
+    private var statusLine: String {
+        switch partner.status {
+        case .connecting: "Connecting…"
+        case .listening: "Listening…"
+        case .thinking: "Thinking…"
+        case .speaking: "Talking…"
+        case .idle, .ended, .failed: "Learns only from your logs"
+        }
     }
 
     private func segment(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.figtree(13, .heavy, relativeTo: .footnote))
-                .foregroundStyle(Palette.ink)
-                .padding(.horizontal, 13)
-                .frame(height: 34)
+                .font(.liftr(13, .semibold, relativeTo: .footnote))
+                .foregroundStyle(isOn ? Palette.ink : Palette.inkSecondary)
+                .padding(.horizontal, 14)
+                .frame(height: 38)
                 .background {
                     if isOn {
-                        Capsule().fill(Palette.card).shadow(color: Palette.ink.opacity(0.18), radius: 1.5, y: 1)
+                        Capsule().fill(Palette.card).shadow(color: Palette.ink.opacity(0.16), radius: 1.5, y: 1)
                     }
                 }
         }
@@ -142,7 +178,7 @@ struct CoachView: View {
     private var callItems: [CoachThread.Item] {
         guard showsCallLines else { return [] }
         var items = partner.lines.map { line in
-            CoachThread.Item(id: "call-\(line.id)", kind: line.fromUser ? .voice(line.text) : .tuk(line.text, nil))
+            CoachThread.Item(id: "call-\(line.id)", kind: line.fromUser ? .voice(line.text) : .friend(line.text, nil))
         }
         if let logged = partner.lastLogged {
             items.append(CoachThread.Item(id: "call-logged", kind: .note("✓ \(logged)")))
@@ -153,134 +189,152 @@ struct CoachView: View {
         return items
     }
 
-    /// Tuk's latest reply in full, with any cards from that same turn.
-    private struct TukTurn: Equatable {
-        var id: String
-        var text: String
-        var attachments: [CoachThread.Attachment]
-    }
+    private var allItems: [CoachThread.Item] { thread.items + callItems }
 
-    private var latestTuk: TukTurn? {
-        let items = thread.items + callItems
-        guard let last = items.lastIndex(where: \.isFromTuk) else { return nil }
-        // Tuk's turn runs back to the user's last message, so a card he showed just before
-        // his latest line (like the week's toughest window) stays on screen with it.
-        let turnStart = items[..<last].lastIndex(where: \.isFromUser).map { $0 + 1 } ?? 0
-        let attachments = items[turnStart...last].compactMap { item -> CoachThread.Attachment? in
-            guard case let .tuk(_, attachment) = item.kind else { return nil }
-            return attachment
-        }
-        guard case let .tuk(text, _) = items[last].kind else { return nil }
-        return TukTurn(id: items[last].id, text: text, attachments: attachments)
-    }
+    /// The newest thing the friend said, which fades in a word at a time.
+    private var latestFriendID: String? { allItems.last(where: \.isFromFriend)?.id }
 
-    private var latestUser: CoachThread.Item? {
-        (thread.items + callItems).last(where: \.isFromUser)
-    }
-
-    /// A note like "✓ Logged" or an error, when it's the newest thing in the conversation.
-    private var trailingNote: String? {
-        guard !showsDayCard, case let .note(text) = (thread.items + callItems).last?.kind else { return nil }
-        return text
-    }
-
-    private var tukIsComposing: Bool {
+    private var friendIsComposing: Bool {
         thread.isTyping || partner.status == .thinking
     }
 
     private var conversation: some View {
         let stage = max(store.progress.stage, .cuttingDown)
-        return GeometryReader { geometry in
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: 18) {
-                        VStack(spacing: 10) {
-                            ZStack {
-                                if partner.status == .speaking || partner.status == .listening {
-                                    PulseRings(color: partner.status == .speaking ? Palette.greenPulse : Palette.blueRing, size: 168)
-                                        .frame(width: 168, height: 168)
-                                }
-                                TukAvatar(stage: stage, size: 168, lineWidth: 2)
-                            }
-                            .frame(width: 168, height: 168)
-                            Text("Coach Tuk")
-                                .font(.figtree(22, .heavy, relativeTo: .title3))
-                                .foregroundStyle(Palette.ink)
-                        }
-                        .padding(.bottom, 6)
-
-                        if tukIsComposing {
-                            TypingDots().transition(.opacity)
-                        } else if let latestTuk {
-                            VStack(spacing: 12) {
-                                WordByWord(text: latestTuk.text, animates: !revealedTukIDs.contains(latestTuk.id)) {
-                                    revealedTukIDs.insert(latestTuk.id)
-                                }
-                                    .font(.tuk(17))
-                                    .foregroundStyle(Palette.tukInk)
-                                    .lineSpacing(3)
-                                    .multilineTextAlignment(.center)
-                                ForEach(Array(latestTuk.attachments.enumerated()), id: \.offset) { _, attachment in
-                                    AttachmentView(attachment: attachment) { router.showingCravingHelp = true }
-                                        .frame(maxWidth: 300)
-                                }
-                            }
-                            // Keyed to the message, not its text, so a reply that's still
-                            // streaming in keeps revealing from where it got to.
-                            .id(latestTuk.id)
+        let items = allItems
+        return ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 8) {
+                    ForEach(items) { item in
+                        row(item, stage: stage)
+                            .id(item.id)
                             .transition(.opacity.combined(with: .offset(y: 8)))
-                        }
-
-                        if let latestUser {
-                            UserLine(item: latestUser)
-                                .id(latestUser.id)
-                                .transition(.opacity.combined(with: .offset(y: 8)))
-                        }
-
-                        if !thread.suggestions.isEmpty, !thread.isTyping {
-                            ViewThatFits(in: .horizontal) {
-                                HStack(spacing: 8) { suggestionChips }
-                                VStack(spacing: 8) { suggestionChips }
-                            }
-                            .transition(.opacity)
-                        }
-
-                        if showsDayCard {
-                            DayCard()
-                                .transition(.opacity.combined(with: .offset(y: 10)))
-                        }
-
-                        if let trailingNote {
-                            Text(trailingNote)
-                                .font(.figtree(13, .semibold, relativeTo: .footnote))
-                                .foregroundStyle(Palette.inkSecondary)
-                                .multilineTextAlignment(.center)
-                        }
-                        if let syncError = store.syncError {
-                            Label("Check-ins aren't syncing: \(syncError)", systemImage: "exclamationmark.icloud")
-                                .font(.figtree(13, .semibold, relativeTo: .footnote))
-                                .foregroundStyle(Palette.tanInk)
-                                .multilineTextAlignment(.center)
-                        }
-                        Color.clear.frame(height: 1).id("bottom")
                     }
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 16)
-                    .frame(maxWidth: .infinity, minHeight: geometry.size.height)
-                    .animation(.easeOut(duration: 0.3), value: latestTuk)
-                    .animation(.easeOut(duration: 0.3), value: latestUser)
-                    .animation(.easeOut(duration: 0.3), value: tukIsComposing)
-                    .animation(.easeOut(duration: 0.3), value: thread.suggestions)
-                    .animation(.spring(duration: 0.45), value: showsDayCard)
+
+                    if friendIsComposing {
+                        HStack(alignment: .bottom, spacing: 8) {
+                            FriendAvatar(stage: stage, size: 30)
+                            TypingDots()
+                                .padding(.horizontal, 16)
+                                .frame(height: 40)
+                                .background(Color.white, in: BubbleShape(radius: 20))
+                                .overlay(BubbleShape(radius: 20).stroke(Palette.hairline, lineWidth: 1))
+                            Spacer(minLength: 0)
+                        }
+                        .transition(.opacity)
+                    }
+
+                    if !thread.suggestions.isEmpty, !thread.isTyping {
+                        FlowLayout(spacing: 6) { suggestionChips }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.leading, 38)
+                            .transition(.opacity)
+                    }
+
+                    if showsDayCard {
+                        DayCard()
+                            .padding(.top, 6)
+                            .transition(.opacity.combined(with: .offset(y: 10)))
+                    }
+
+                    if let syncError = store.syncError {
+                        Label("Check-ins aren't syncing: \(syncError)", systemImage: "exclamationmark.icloud")
+                            .font(.liftr(13, .medium, relativeTo: .footnote))
+                            .foregroundStyle(Palette.warmInk)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 4)
+                    }
+                    Color.clear.frame(height: 1).id("bottom")
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .scrollDismissesKeyboard(.interactively)
-                // When the keyboard leaves less room than the stage needs, keep the newest lines in view.
-                .onChange(of: latestTuk) { scrollToBottom(proxy) }
-                .onChange(of: latestUser) { scrollToBottom(proxy) }
-                .onChange(of: isTyping) { scrollToBottom(proxy) }
-                .onChange(of: showsDayCard) { scrollToBottom(proxy) }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 12)
+                .animation(.easeOut(duration: 0.3), value: items)
+                .animation(.easeOut(duration: 0.3), value: friendIsComposing)
+                .animation(.easeOut(duration: 0.3), value: thread.suggestions)
+                .animation(.spring(duration: 0.45), value: showsDayCard)
             }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(.bottom)
+            .onChange(of: items) { scrollToBottom(proxy) }
+            .onChange(of: friendIsComposing) { scrollToBottom(proxy) }
+            .onChange(of: isTyping) { scrollToBottom(proxy) }
+            .onChange(of: showsDayCard) { scrollToBottom(proxy) }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ item: CoachThread.Item, stage: FriendStage) -> some View {
+        switch item.kind {
+        case let .separator(text):
+            Text(text)
+                .font(.liftr(12, .medium, relativeTo: .caption))
+                .foregroundStyle(Palette.inkSecondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 2)
+        case let .friend(text, attachment):
+            HStack(alignment: .bottom, spacing: 8) {
+                FriendAvatar(stage: stage, size: 30)
+                VStack(alignment: .leading, spacing: 8) {
+                    WordByWord(text: text, animates: item.id == latestFriendID && !revealedFriendIDs.contains(item.id)) {
+                        revealedFriendIDs.insert(item.id)
+                    }
+                    .font(.bubble())
+                    .lineSpacing(3)
+                    if let attachment {
+                        AttachmentView(attachment: attachment) { router.showingCravingHelp = true }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 10)
+                .padding(.bottom, 11)
+                .background(Color.white, in: BubbleShape(radius: 20))
+                .overlay(BubbleShape(radius: 20).stroke(Palette.hairline, lineWidth: 1))
+                .frame(maxWidth: 290, alignment: .leading)
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+        case let .me(text):
+            HStack {
+                Spacer(minLength: 60)
+                Text(text)
+                    .font(.liftr(15, relativeTo: .body))
+                    .foregroundStyle(Palette.onAccent)
+                    .lineSpacing(2)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(Palette.accent, in: MyBubbleShape())
+                    .accessibilityLabel("You: \(text)")
+            }
+        case let .voice(text):
+            HStack {
+                Spacer(minLength: 80)
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack(spacing: 9) {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 11))
+                            .frame(width: 30, height: 30)
+                            .background(Color.white.opacity(0.22), in: Circle())
+                        WaveformBars(count: 24, idle: Color.white.opacity(0.75), played: .white)
+                    }
+                    Text("“\(text)”")
+                        .font(.liftr(14, relativeTo: .subheadline))
+                        .italic()
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(Palette.onAccent)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(Palette.accent, in: MyBubbleShape())
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("You said: \(text)")
+            }
+        case let .note(text):
+            Text(text)
+                .font(.liftr(13, .medium, relativeTo: .footnote))
+                .foregroundStyle(Palette.inkSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
         }
     }
 
@@ -291,12 +345,12 @@ struct CoachView: View {
     private var suggestionChips: some View {
         ForEach(thread.suggestions, id: \.self) { suggestion in
             Button(suggestion.rawValue) { pick(suggestion) }
-                .font(.figtree(14, .heavy, relativeTo: .subheadline))
-                .foregroundStyle(Palette.greenDark)
-                .padding(.horizontal, 14)
-                .frame(height: 38)
+                .font(.liftr(14, .semibold, relativeTo: .subheadline))
+                .foregroundStyle(Palette.accentDeep)
+                .padding(.horizontal, 12)
+                .frame(height: 44)
                 .background(Palette.card, in: Capsule())
-                .overlay(Capsule().strokeBorder(Palette.green, lineWidth: 1.5))
+                .overlay(Capsule().strokeBorder(Palette.accent, lineWidth: 1.5))
                 .buttonStyle(.pressable)
         }
     }
@@ -305,8 +359,8 @@ struct CoachView: View {
 
     private var textInput: some View {
         HStack(spacing: 8) {
-            TextField("Message Tuk…", text: $draft)
-                .font(.figtree(15, relativeTo: .body))
+            TextField("Message \(companion.displayName)…", text: $draft)
+                .font(.liftr(15, relativeTo: .body))
                 .foregroundStyle(Palette.ink)
                 .focused($isTyping)
                 .submitLabel(.send)
@@ -314,13 +368,13 @@ struct CoachView: View {
                 .padding(.horizontal, 18)
                 .frame(height: 52)
                 .background(Palette.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color(hex: 0xDDD3C2), lineWidth: 1))
+                .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color(hex: 0x0A0E24, opacity: 0.14), lineWidth: 1))
             Button(action: send) {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(Palette.onGreen)
+                    .foregroundStyle(Palette.onAccent)
                     .frame(width: 52, height: 52)
-                    .background(Palette.green, in: Circle())
+                    .background(Palette.accent, in: Circle())
             }
             .buttonStyle(.pressable)
             .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || thread.isTyping)
@@ -347,7 +401,7 @@ struct CoachView: View {
             do {
                 let reply = try await BackendClient(settings: backend).coachReply(messages: history, progress: progress)
                 thread.setTyping(false)
-                thread.append(.tuk(reply, nil))
+                thread.append(.friend(reply, nil))
             } catch {
                 thread.setTyping(false)
                 thread.append(.note("Couldn't reach the coach: \(error.localizedDescription)"))
@@ -365,17 +419,17 @@ struct CoachView: View {
                 await reminders.setBreather(true, window: window)
                 if reminders.breatherEnabled {
                     let time = Reminders.timeText(window.breatherTime)
-                    await thread.reply(.tuk("Done. Weekdays at \(time) I'll check in. A 3-minute walk, or tea with me. You pick.", .plan("Weekdays · \(time)")))
+                    await thread.reply(.friend("Done. Weekdays at \(time) I'll check in. A 3-minute walk, or tea with me. You pick.", .plan("Weekdays · \(time)")))
                 } else {
-                    await thread.reply(.tuk("I can't send check-ins while notifications are off. You can allow them in Settings, then try again from the bell on Home.", nil))
+                    await thread.reply(.friend("I can't send check-ins while notifications are off. You can allow them in Settings, then try again from the bell on Home.", nil))
                 }
             }
         case .otherIdeas:
             thread.append(.me("What else could I try?"))
-            Task { await thread.reply(.tuk("Step outside. Cold water. A quick text to someone you like. Or one minute of breathing with me.", .breathe)) }
+            Task { await thread.reply(.friend("Step outside. Cold water. A quick text to someone you like. Or one minute of breathing with me.", .breathe)) }
         case .notToday:
             thread.append(.me("Not today."))
-            Task { await thread.reply(.tuk("That's okay. I'm here whenever you want to talk.", nil)) }
+            Task { await thread.reply(.friend("That's okay. I'm here whenever you want to talk.", nil)) }
         }
     }
 
@@ -390,26 +444,27 @@ struct CoachView: View {
                 } label: {
                     Image(systemName: partner.isMuted ? "mic.slash.fill" : "mic.fill")
                         .font(.system(size: 18))
-                        .foregroundStyle(Palette.green)
+                        .foregroundStyle(Palette.accentDeep)
                         .frame(width: 52, height: 52)
-                        .background(Palette.greenSoft, in: Circle())
+                        .background(Palette.accentSoft, in: Circle())
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel(partner.isMuted ? "Unmute" : "Mute")
             }
             ZStack {
                 if partner.status == .listening {
-                    PulseRings(color: Palette.greenPulse, size: 52, cornerRadius: 26)
+                    PulseRings(color: Palette.accentRing, size: 52, cornerRadius: 26)
                 }
                 Button {
                     if isLive { Task { await partner.end() } } else { startCall() }
                 } label: {
                     Label(voiceLabel, systemImage: isLive ? "phone.down.fill" : "mic")
-                        .font(.figtree(15, .heavy, relativeTo: .headline))
-                        .foregroundStyle(Palette.onGreen)
+                        .font(.liftr(15, .semibold, relativeTo: .headline))
+                        .foregroundStyle(Palette.onAccent)
                         .frame(maxWidth: .infinity)
                         .frame(height: 52)
-                        .background(Palette.green, in: Capsule())
+                        .background(Palette.accent, in: Capsule())
+                        .accentShadow(!isLive)
                 }
                 .buttonStyle(.pressable)
                 .disabled(!partner.isConfigured)
@@ -421,12 +476,13 @@ struct CoachView: View {
     }
 
     private var voiceLabel: String {
+        let name = companion.displayName
         switch partner.status {
-        case .connecting: "Connecting… tap to end"
-        case .listening: "Listening… tap to end"
-        case .thinking: "Tuk is thinking…"
-        case .speaking: "Tuk is talking…"
-        case .idle, .ended, .failed: "Tap to talk to Tuk"
+        case .connecting: return "Connecting… tap to end"
+        case .listening: return "Listening… tap to end"
+        case .thinking: return "\(name) is thinking…"
+        case .speaking: return "\(name) is talking…"
+        case .idle, .ended, .failed: return "Tap to talk to \(name)"
         }
     }
 
@@ -448,55 +504,12 @@ struct CoachView: View {
 
 // MARK: - Lines
 
-/// The last sentence the user said or typed, under Tuk's.
-private struct UserLine: View {
-    var item: CoachThread.Item
-
-    var body: some View {
-        switch item.kind {
-        case let .me(text):
-            Text(text.lastSentence)
-                .font(.figtree(16, relativeTo: .body))
-                .foregroundStyle(Palette.greenInk)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(Palette.greenBubble, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .accessibilityLabel("You: \(text.lastSentence)")
-        case let .voice(text):
-            VStack(spacing: 7) {
-                WaveformBars(count: 24, idle: Color(hex: 0x5E7C62))
-                Text("“\(text.lastSentence)”")
-                    .font(.figtree(15, relativeTo: .subheadline))
-                    .italic()
-                    .foregroundStyle(Palette.greenInk)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(Palette.greenBubble, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("You said: \(text.lastSentence)")
-        case .tuk, .note, .separator:
-            EmptyView()
-        }
-    }
-}
-
-private extension String {
-    /// Only the newest sentence, so Coach shows just the last thing the user said.
-    var lastSentence: String {
-        let last = CheckInPartner.sentences(in: self).last.map(String.init) ?? self
-        return last.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}
-
 /// Fades text in a word at a time. Hidden words still take up their space,
-/// so the centred lines don't reflow as it fills in.
+/// so the lines don't reflow as it fills in.
 private struct WordByWord: View {
     var text: String
     var animates = true
-    var color = Palette.tukInk
+    var color = Palette.ink
     var onFinished: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -512,7 +525,7 @@ private struct WordByWord: View {
     var body: some View {
         Group {
             if reduceMotion || !animates {
-                Text(text)
+                Text(text).foregroundColor(color)
             } else {
                 TimelineView(.animation(paused: isDone)) { context in
                     words(at: context.date)
@@ -569,9 +582,11 @@ private struct WordByWord: View {
 private struct DayCard: View {
     @Environment(CheckInStore.self) private var store
     @Environment(AppRouter.self) private var router
+    @Environment(Companion.self) private var companion
 
     var body: some View {
         let progress = store.progress
+        let stage = max(progress.stage, .cuttingDown)
         let today = store.log(for: .now)
         let counts: [(Product, Int)] = [
             (.cigarette, progress.cigarettesToday ?? 0),
@@ -595,19 +610,23 @@ private struct DayCard: View {
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                TukView(stage: max(progress.stage, .cuttingDown))
-                    .frame(width: 92, height: 92)
+                CityView(stage: stage, framing: .thumbnail)
                     .frame(width: 96, height: 96)
-                    .background(Palette.paper, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay(alignment: .bottom) {
+                        FriendView(stage: stage, mode: .still)
+                            .frame(width: 53, height: 82)
+                            .padding(.bottom, 4)
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title)
-                        .font(.figtree(17, .heavy, relativeTo: .headline))
+                        .font(.liftr(17, .semibold, relativeTo: .headline))
                         .foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(line)
-                        .font(.tuk())
-                        .foregroundStyle(Palette.tukInk)
+                        .font(.liftr(15, relativeTo: .body))
+                        .foregroundStyle(Palette.inkBody)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -626,14 +645,14 @@ private struct DayCard: View {
 
             HStack(spacing: 10) {
                 LeafNote(text: logged.isEmpty
-                    ? "Each log helps Tuk learn."
-                    : "A slip moves Tuk back one step at most. Never to the start.")
+                    ? "Each log helps \(companion.displayName) learn."
+                    : "A slip moves \(companion.displayName) back one step at most. Never to the start.")
                 Spacer(minLength: 0)
                 Button("Edit in Log") { router.tab = .log }
-                    .font(.figtree(14, .heavy, relativeTo: .subheadline))
-                    .foregroundStyle(Palette.green)
+                    .font(.liftr(14, .semibold, relativeTo: .subheadline))
+                    .foregroundStyle(Palette.accentDeep)
                     .padding(.horizontal, 12)
-                    .frame(height: 36)
+                    .frame(height: 44)
             }
             .padding(.top, 10)
             .overlay(alignment: .top) {
@@ -652,44 +671,51 @@ private struct AttachmentView: View {
     var attachment: CoachThread.Attachment
     var onBreathe: () -> Void
 
+    @Environment(Companion.self) private var companion
+
     var body: some View {
         switch attachment {
         case let .insight(insight):
             InsightCard(insight: insight)
         case let .plan(time):
             HStack(spacing: 10) {
+                Image(systemName: "timer")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Palette.accent)
+                    .frame(width: 36, height: 36)
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(time)
-                        .font(.figtree(14, .heavy, relativeTo: .subheadline))
-                        .foregroundStyle(Palette.greenInk)
-                    Text("Breather with Tuk")
-                        .font(.figtree(12, relativeTo: .caption))
-                        .foregroundStyle(Palette.greenMuted)
+                        .font(.liftr(14, .semibold, relativeTo: .subheadline))
+                        .foregroundStyle(Palette.accentInk)
+                    Text("Breather with \(companion.displayName)")
+                        .font(.liftr(12, relativeTo: .caption))
+                        .foregroundStyle(Palette.accentDeep)
                 }
                 Spacer(minLength: 0)
                 Text("On")
-                    .font(.figtree(12, .heavy, relativeTo: .caption))
-                    .foregroundStyle(Palette.onGreen)
+                    .font(.liftr(12, .semibold, relativeTo: .caption))
+                    .foregroundStyle(Palette.onAccent)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(Palette.green, in: Capsule())
+                    .background(Palette.accent, in: Capsule())
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(Palette.greenSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         case .breathe:
             Button(action: onBreathe) {
                 HStack(spacing: 7) {
-                    Text("Breathe with Tuk")
+                    Text("Breathe with \(companion.displayName)")
                     Image(systemName: "arrow.right")
                         .font(.system(size: 13, weight: .bold))
                 }
-                .font(.figtree(14, .heavy, relativeTo: .subheadline))
-                .foregroundStyle(Palette.skyInk)
-                .padding(.horizontal, 15)
-                .frame(height: 38)
-                .background(Palette.sky, in: Capsule())
-                .overlay(Capsule().strokeBorder(Palette.skyBorder, lineWidth: 1))
+                .font(.liftr(14, .semibold, relativeTo: .subheadline))
+                .foregroundStyle(Palette.accentDeep)
+                .padding(.horizontal, 16)
+                .frame(height: 44)
+                .background(Palette.accentSoft, in: Capsule())
+                .overlay(Capsule().strokeBorder(Palette.accentLine, lineWidth: 1))
             }
             .buttonStyle(.pressable)
         }
@@ -705,24 +731,25 @@ private struct InsightCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Toughest window")
-                    .font(.figtree(12, .heavy, relativeTo: .caption))
+                    .font(.liftr(12, .semibold, relativeTo: .caption))
                 Spacer()
                 Text("This week")
-                    .font(.figtree(12, .semibold, relativeTo: .caption))
+                    .font(.liftr(12, .medium, relativeTo: .caption))
             }
             .foregroundStyle(Palette.inkSecondary)
             Text(insight.window.label)
-                .font(.figtree(24, .heavy, relativeTo: .title2))
+                .font(.liftr(24, .semibold, relativeTo: .title2))
+                .tracking(-0.7)
                 .foregroundStyle(Palette.ink)
             HStack(alignment: .bottom, spacing: 5) {
                 ForEach(UsagePatterns.Window.allCases) { window in
                     let count = insight.counts[window] ?? 0
                     VStack(spacing: 3) {
                         RoundedRectangle(cornerRadius: 5)
-                            .fill(window == insight.window ? Palette.blue : Palette.chipBorder)
+                            .fill(window == insight.window ? Palette.accent : Color(hex: 0xDCD7EE))
                             .frame(height: 5 + 22 * CGFloat(count) / CGFloat(peak))
                         Text(window.shortLabel)
-                            .font(.figtree(9, .heavy, relativeTo: .caption2))
+                            .font(.liftr(9, .semibold, relativeTo: .caption2))
                             .foregroundStyle(Palette.inkSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -732,26 +759,27 @@ private struct InsightCard: View {
             .frame(height: 42, alignment: .bottom)
             .accessibilityHidden(true)
             Text("\(insight.inWindow) of \(insight.total) this week\(insight.pattern.map { " · \($0)" } ?? "")")
-                .font(.figtree(13, relativeTo: .footnote))
+                .font(.liftr(13, relativeTo: .footnote))
                 .foregroundStyle(Palette.ink)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(Color(hex: 0xF6F1E7), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Palette.accentWash, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
 
-/// Three bouncing dots in place of Tuk's line while he's working on a reply.
+/// Three bouncing dots while the friend is working on a reply.
 private struct TypingDots: View {
+    @Environment(Companion.self) private var companion
     @State private var bounce = false
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             ForEach(0..<3) { index in
                 Circle()
-                    .fill(Color(hex: 0x7A6E62))
-                    .frame(width: 8, height: 8)
+                    .fill(Color(hex: 0x7C74A8))
+                    .frame(width: 7, height: 7)
                     .offset(y: bounce ? -3 : 0)
                     .opacity(bounce ? 1 : 0.45)
                     .animation(.easeInOut(duration: 0.6).repeatForever().delay(Double(index) * 0.15), value: bounce)
@@ -759,7 +787,7 @@ private struct TypingDots: View {
         }
         .frame(height: 28)
         .onAppear { bounce = true }
-        .accessibilityLabel("Tuk is typing")
+        .accessibilityLabel("\(companion.displayName) is typing")
     }
 }
 
@@ -772,39 +800,39 @@ private struct BackendSetupCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Typed coaching isn't connected yet")
-                .font(.figtree(15, .heavy, relativeTo: .headline))
+                .font(.liftr(15, .semibold, relativeTo: .headline))
                 .foregroundStyle(Palette.ink)
             Text("Start the backend (see backend/README.md) and enter its address. In the simulator on the same Mac, that's http://localhost:8080. You can also add it to LIFTR/Backend.plist.")
-                .font(.figtree(13, relativeTo: .footnote))
+                .font(.liftr(13, relativeTo: .footnote))
                 .foregroundStyle(Palette.inkSecondary)
             HStack {
                 TextField("https://…", text: $address)
-                    .font(.figtree(15, relativeTo: .body))
+                    .font(.liftr(15, relativeTo: .body))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
                     .onSubmit(save)
                     .padding(.horizontal, 12)
-                    .frame(height: 40)
+                    .frame(height: 44)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.chipBorder, lineWidth: 1))
                 Button("Save", action: save)
-                    .font(.figtree(15, .heavy, relativeTo: .body))
-                    .foregroundStyle(Palette.onGreen)
+                    .font(.liftr(15, .semibold, relativeTo: .body))
+                    .foregroundStyle(Palette.onAccent)
                     .padding(.horizontal, 16)
-                    .frame(height: 40)
-                    .background(Palette.green, in: Capsule())
+                    .frame(height: 44)
+                    .background(Palette.accent, in: Capsule())
                     .disabled(address.isEmpty)
             }
             if invalid {
                 Text("That doesn't look like a web address. It starts with http:// or https://.")
-                    .font(.figtree(13, relativeTo: .footnote))
-                    .foregroundStyle(Palette.tanInk)
+                    .font(.liftr(13, relativeTo: .footnote))
+                    .foregroundStyle(Palette.warmInk)
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .liftrCard(radius: 20, fill: Palette.paper)
+        .liftrCard(radius: 20, fill: Palette.accentWash)
     }
 
     private func save() {
@@ -821,44 +849,45 @@ private struct BackendSetupCard: View {
 /// Shown in voice mode until the ElevenLabs agent is set up.
 struct AgentSetupCard: View {
     @Environment(CheckInPartner.self) private var partner
+    @Environment(Companion.self) private var companion
     @State private var agentID = ""
     @State private var invalid = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Tuk's voice isn't set up yet")
-                .font(.figtree(15, .heavy, relativeTo: .headline))
+            Text("\(companion.displayName)'s voice isn't set up yet")
+                .font(.liftr(15, .semibold, relativeTo: .headline))
                 .foregroundStyle(Palette.ink)
             Text("Paste your ElevenLabs agent ID below, or add it to LIFTR/ElevenLabs.plist. See docs/elevenlabs-agent.md.")
-                .font(.figtree(13, relativeTo: .footnote))
+                .font(.liftr(13, relativeTo: .footnote))
                 .foregroundStyle(Palette.inkSecondary)
             HStack {
                 TextField("agent_…", text: $agentID)
-                    .font(.figtree(15, relativeTo: .body))
+                    .font(.liftr(15, relativeTo: .body))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .onSubmit(save)
                     .padding(.horizontal, 12)
-                    .frame(height: 40)
+                    .frame(height: 44)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.chipBorder, lineWidth: 1))
                 Button("Save", action: save)
-                    .font(.figtree(15, .heavy, relativeTo: .body))
-                    .foregroundStyle(Palette.onGreen)
+                    .font(.liftr(15, .semibold, relativeTo: .body))
+                    .foregroundStyle(Palette.onAccent)
                     .padding(.horizontal, 16)
-                    .frame(height: 40)
-                    .background(Palette.green, in: Capsule())
+                    .frame(height: 44)
+                    .background(Palette.accent, in: Capsule())
                     .disabled(agentID.isEmpty)
             }
             if invalid {
                 Text("That doesn't look like an agent ID. It starts with agent_.")
-                    .font(.figtree(13, relativeTo: .footnote))
-                    .foregroundStyle(Palette.tanInk)
+                    .font(.liftr(13, relativeTo: .footnote))
+                    .foregroundStyle(Palette.warmInk)
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .liftrCard(radius: 20, fill: Palette.paper)
+        .liftrCard(radius: 20, fill: Palette.accentWash)
     }
 
     private func save() {

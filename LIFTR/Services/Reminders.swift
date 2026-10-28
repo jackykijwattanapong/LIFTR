@@ -7,7 +7,7 @@ import Foundation
 import Observation
 import UserNotifications
 
-/// Tuk's gentle check-ins: a breather just before the toughest time of day, and an optional
+/// The friend's gentle check-ins: a breather just before the toughest time of day, and an optional
 /// daily "How are you feeling?". Both are local notifications with quick answers.
 @Observable
 final class Reminders: NSObject, UNUserNotificationCenterDelegate {
@@ -74,9 +74,9 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: - Settings
 
-    /// "Tuk checks in at 1:55 pm on weekdays"
+    /// "Pip checks in at 1:55 pm on weekdays"
     func breatherSummary(for window: UsagePatterns.Window) -> String {
-        "Tuk checks in at \(Self.timeText(window.breatherTime)) on weekdays"
+        "\(Companion.savedName) checks in at \(Self.timeText(window.breatherTime)) on weekdays"
     }
 
     func setBreather(_ enabled: Bool, window: UsagePatterns.Window) async {
@@ -138,7 +138,7 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
         if breatherEnabled {
             let content = UNMutableNotificationContent()
             content.title = "\(breatherWindow.plural) are usually tough."
-            content.body = "Want a 1-minute breather with Tuk?"
+            content.body = "Want a 1-minute breather with \(Companion.savedName)?"
             content.sound = .default
             content.categoryIdentifier = Category.breather
             for weekday in Self.weekdays {

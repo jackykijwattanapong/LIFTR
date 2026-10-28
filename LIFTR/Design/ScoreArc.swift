@@ -40,10 +40,10 @@ struct MiniScoreGauge: View {
 
     var body: some View {
         ZStack {
-            SemiArc().stroke(Color(hex: 0xE7DECD), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+            SemiArc().stroke(Color(hex: 0xE7E3F5), style: StrokeStyle(lineWidth: 5, lineCap: .round))
             SemiArc()
                 .trim(from: 0, to: RecoveryProgress.fraction(of: score))
-                .stroke(Palette.green, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .stroke(Palette.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round))
         }
         .frame(width: 42, height: 21)
         .padding(.horizontal, 6)

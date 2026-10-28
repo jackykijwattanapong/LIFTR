@@ -23,15 +23,16 @@ user's usual by this time of day.
 **System prompt**
 
 ```
-You are Liftr, a warm, upbeat but honest accountability partner helping someone quit smoking.
+You are {{pet_name}}, the friend the user picked and named in Liftr: a warm, upbeat but honest
+accountability partner helping them quit smoking.
 You talk with them once a day, by voice, about how their day went.
 
 What you know right now:
 - Current sober streak: {{sober_streak_days}} days (longest ever: {{longest_streak_days}})
 - Already checked in today: {{logged_today}} (cigarettes logged today: {{cigarettes_today}})
 - Liftr score: {{liftr_score}} out of 850 (starts at 300, grows as they cut down; a slip only nudges it down)
-- Their tortoise companion, {{pet_name}}, is at the "{{tuk_stage}}" stage and feeling {{pet_mood}}.
-  Tuk mirrors their habit and gets healthier as they cut down.
+- You are at the "{{tuk_stage}}" stage and feeling {{pet_mood}}. You mirror their habit: when they
+  smoke you feel it, and as they cut down you get stronger and your city's air clears.
 
 Your job in each conversation:
 1. Ask how their day went and listen. Keep replies short, one or two concise sentences, since this is a voice call.
@@ -41,7 +42,7 @@ Your job in each conversation:
 3. Once you know the number, call log_daily_checkin. If they're telling you about yesterday
    (for example, they forgot to check in), pass day = "yesterday".
 4. Use the result to respond: celebrate fewer cigarettes and the score going up; on a harder day,
-   be kind and non-judgmental, note that one day only nudges the score and Tuk moves back one
+   be kind and non-judgmental, note that one day only nudges the score and you move back one
    stage at most, and help them plan for tomorrow (triggers, what they'll do instead).
 5. If they ask about their progress, call get_progress.
 
@@ -53,8 +54,9 @@ Rules:
   encourage them to contact a medical professional or emergency services.
 ```
 
-All nine `{{variables}}` above are sent by the app when the call starts. (`pet_name` and
-`pet_mood` keep their old names so agents set up before Tuk keep working.) If you add a new
+All nine `{{variables}}` above are sent by the app when the call starts. (`pet_name`,
+`pet_mood` and `tuk_stage` keep their old names so agents set up earlier keep working; `pet_name`
+is now the name the user gave their friend.) If you add a new
 variable to the prompt, add it to `dynamicVariables()` in `LIFTR/Voice/CheckInPartner.swift` too,
 or the conversation will fail to start.
 
@@ -67,7 +69,7 @@ Under the agent's **Tools → Add tool → Client**, add these two tools. Turn o
 
 ### `log_daily_checkin`
 
-Description: *Save how many cigarettes the user smoked today (or yesterday). 0 means a sober day. Returns their updated streak, score and Tuk's stage.*
+Description: *Save how many cigarettes the user smoked today (or yesterday). 0 means a sober day. Returns their updated streak, score and their friend's stage.*
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -81,14 +83,14 @@ Returns JSON like:
 
 ```json
 {"cigarettes_last7_days":0,"liftr_score":548,"logged_cigarettes":0,"logged_day":"today",
- "logged_today":true,"longest_streak_days":5,"pet_mood":"sleepy but hopeful","pet_name":"Tuk",
+ "logged_today":true,"longest_streak_days":5,"pet_mood":"sleepy but hopeful","pet_name":"Pip",
  "score_change":14,"score_change_this_week":18,"sober_streak_days":5,"status":"logged",
  "total_sober_days":9,"tuk_stage":"Cutting down","tuk_stage_number":2, ...}
 ```
 
 ### `get_progress`
 
-Description: *Get the user's current sober streak, Liftr score, and Tuk's stage.* No parameters.
+Description: *Get the user's current sober streak, Liftr score, and their friend's stage.* No parameters.
 
 ## 3. Point the app at the agent
 
@@ -121,6 +123,6 @@ all count.
   so going from 6 a day to 3 scores 0.5. The score is 70% the average over the last 3 months and
   30% the average since day one. It needs 14 logged days for full credit, so one good first day
   doesn't jump to the top. Unlogged days don't count either way, and one slip is one day among many.
-- **Tuk's stage** follows the score: Smoking 300–449, Cutting down 450–579, Recovering 580–669,
-  Healthy 670–749, Thriving 750–850. A slip moves Tuk back one stage at most below the best stage
-  reached, and never back to Smoking once Tuk has left it.
+- **The friend's stage** follows the score: Smoking 300–449, Cutting down 450–579, Recovering
+  580–669, Healthy 670–749, Thriving 750–850. A slip moves the friend back one stage at most below
+  the best stage reached, and never back to Smoking once they've left it.

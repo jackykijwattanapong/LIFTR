@@ -26,17 +26,17 @@ struct CircleView: View {
             VStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Your circle")
-                        .font(.figtree(30, .heavy, relativeTo: .largeTitle))
-                        .tracking(-0.3)
+                        .font(.liftr(30, .semibold, relativeTo: .largeTitle))
+                        .tracking(-1)
                         .foregroundStyle(Palette.ink)
                     Text("People cheering you on. Nothing is added until they say yes.")
-                        .font(.figtree(15, relativeTo: .body))
+                        .font(.liftr(15, relativeTo: .body))
                         .foregroundStyle(Palette.inkSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 4)
 
-                CareCard()
+                CareHeroCard()
 
                 if !saved.isEmpty { savedCard }
                 if !members.isEmpty { peopleCard }
@@ -46,11 +46,11 @@ struct CircleView: View {
                     showingInvite = true
                 } label: {
                     Label("Invite someone", systemImage: "person.badge.plus")
-                        .font(.figtree(16, .heavy, relativeTo: .headline))
-                        .foregroundStyle(Palette.onGreen)
+                        .font(.liftr(16, .semibold, relativeTo: .headline))
+                        .foregroundStyle(Palette.onAccent)
                         .frame(maxWidth: .infinity)
                         .frame(height: 54)
-                        .background(Palette.green, in: Capsule())
+                        .background(Palette.accent, in: Capsule())
                 }
                 .buttonStyle(.pressable)
 
@@ -65,20 +65,26 @@ struct CircleView: View {
         .tabBarClearance()
         .overlay(alignment: .bottom) {
             if let toast {
-                Text(toast)
-                    .font(.figtree(14, .semibold, relativeTo: .subheadline))
-                    .foregroundStyle(Color(hex: 0xF6F3EA))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(hex: 0x2F3B30), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, LiftrTabBar.clearance + 8)
-                    .transition(.opacity.combined(with: .offset(y: 10)))
-                    .task {
-                        try? await Task.sleep(for: .seconds(4.2))
-                        withAnimation { self.toast = nil }
-                    }
+                Label {
+                    Text(toast)
+                } icon: {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Color(hex: 0xC9C0F5))
+                }
+                .font(.liftr(14, .medium, relativeTo: .subheadline))
+                .foregroundStyle(Color(hex: 0xF4F2FB))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.toast, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(.horizontal, 16)
+                .padding(.bottom, LiftrTabBar.clearance + 8)
+                .transition(.opacity.combined(with: .offset(y: 10)))
+                .task {
+                    try? await Task.sleep(for: .seconds(4.2))
+                    withAnimation { self.toast = nil }
+                }
             }
         }
         .animation(.easeOut(duration: 0.3), value: toast)
@@ -97,10 +103,10 @@ struct CircleView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Saved for tough moments")
-                    .font(.figtree(13, .heavy, relativeTo: .footnote))
+                    .font(.liftr(13, .semibold, relativeTo: .footnote))
                 Spacer()
                 Text("Plays during SOS")
-                    .font(.figtree(12, .bold, relativeTo: .caption))
+                    .font(.liftr(12, .medium, relativeTo: .caption))
             }
             .foregroundStyle(Palette.inkSecondary)
             .padding(.horizontal, 2)
@@ -133,17 +139,17 @@ struct CircleView: View {
                         InitialAvatar(name: member.name, color: member.avatarColor, size: 42)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(member.name)
-                                .font(.figtree(15, .heavy, relativeTo: .headline))
+                                .font(.liftr(15, .semibold, relativeTo: .headline))
                                 .foregroundStyle(Palette.ink)
                             Text(member.summary)
-                                .font(.figtree(13, relativeTo: .footnote))
+                                .font(.liftr(13, relativeTo: .footnote))
                                 .foregroundStyle(Palette.inkSecondary)
                         }
                         Spacer(minLength: 0)
                         if member.hasJoined {
-                            Pill(text: "Joined", foreground: Palette.greenMuted, background: Palette.greenSoft)
+                            Pill(text: "Joined", foreground: Palette.joinedText, background: Palette.joinedBackground)
                         } else {
-                            Pill(text: "Invited", foreground: Palette.tanInk, background: Palette.tan)
+                            Pill(text: "Invited")
                         }
                     }
                     .padding(.horizontal, 2)
@@ -175,12 +181,12 @@ struct CircleView: View {
     private func step(_ number: Int, _ text: String) -> some View {
         VStack(spacing: 4) {
             Text("\(number)")
-                .font(.figtree(13, .heavy, relativeTo: .footnote))
-                .foregroundStyle(Palette.ink)
+                .font(.liftr(13, .semibold, relativeTo: .footnote))
+                .foregroundStyle(Palette.accentDeep)
                 .frame(width: 26, height: 26)
-                .background(Palette.sand, in: Circle())
+                .background(Palette.accentSoft, in: Circle())
             Text(text)
-                .font(.figtree(12, .bold, relativeTo: .caption))
+                .font(.liftr(12, .medium, relativeTo: .caption))
                 .foregroundStyle(Palette.inkSecondary)
                 .multilineTextAlignment(.center)
         }
@@ -206,15 +212,15 @@ struct EncouragementRow: View {
             switch item.kind {
             case .voice:
                 let isPlaying = player.isPlaying(item.fileURL)
-                InitialAvatar(name: name, color: item.member?.avatarColor ?? Palette.tan, size: 48)
+                InitialAvatar(name: name, color: item.member?.avatarColor ?? Palette.warm, size: 48)
                 VStack(alignment: .leading, spacing: 5) {
-                    (Text(name).font(.figtree(15, .heavy, relativeTo: .headline))
-                        + Text(" · voice note").font(.figtree(15, .semibold, relativeTo: .headline)).foregroundColor(Palette.inkSecondary))
+                    (Text(name).font(.liftr(15, .semibold, relativeTo: .headline))
+                        + Text(" · voice note").font(.liftr(15, .medium, relativeTo: .headline)).foregroundColor(Palette.inkSecondary))
                         .foregroundStyle(Palette.ink)
                     HStack(spacing: 8) {
                         WaveformBars(count: 24, progress: isPlaying ? player.progress : 0, maxHeight: 20)
                         Text((item.duration ?? 0).minutesAndSeconds)
-                            .font(.figtree(13, .bold, relativeTo: .footnote))
+                            .font(.liftr(13, .medium, relativeTo: .footnote))
                             .foregroundStyle(Palette.inkSecondary)
                     }
                 }
@@ -224,13 +230,13 @@ struct EncouragementRow: View {
             case .photo:
                 EncouragementPhoto(item: item, size: 48)
                 VStack(alignment: .leading, spacing: 3) {
-                    (Text(name).font(.figtree(15, .heavy, relativeTo: .headline))
-                        + Text(" · photo").font(.figtree(15, .semibold, relativeTo: .headline)).foregroundColor(Palette.inkSecondary))
+                    (Text(name).font(.liftr(15, .semibold, relativeTo: .headline))
+                        + Text(" · photo").font(.liftr(15, .medium, relativeTo: .headline)).foregroundColor(Palette.inkSecondary))
                         .foregroundStyle(Palette.ink)
                     if let caption = item.caption {
                         Text("“\(caption)”")
-                            .font(.tuk(14))
-                            .foregroundStyle(Palette.tukInk)
+                            .font(.bubble(14))
+                            .foregroundStyle(Palette.ink)
                     }
                 }
                 Spacer(minLength: 0)
@@ -250,12 +256,12 @@ struct EncouragementPhoto: View {
             if let image = UIImage(contentsOfFile: item.fileURL.path(percentEncoded: false)) {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                Palette.sky
+                Palette.accentSoft
             }
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.outline, lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
         .accessibilityLabel(item.caption.map { "Photo: \($0)" } ?? "Photo")
     }
 }
@@ -291,19 +297,19 @@ private struct InviteSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Invite a loved one")
-                    .font(.figtree(22, .heavy, relativeTo: .title2))
+                    .font(.liftr(22, .semibold, relativeTo: .title2))
                     .foregroundStyle(Palette.ink)
                 Text("They get a message from you saying exactly what it's for, and choose yes or no. Nothing plays until you save what they send.")
-                    .font(.figtree(14, relativeTo: .subheadline))
+                    .font(.liftr(14, relativeTo: .subheadline))
                     .foregroundStyle(Palette.inkSecondary)
             }
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Their name")
-                    .font(.figtree(13, .heavy, relativeTo: .footnote))
+                    .font(.liftr(13, .semibold, relativeTo: .footnote))
                     .foregroundStyle(Palette.ink)
                 TextField("", text: $name, prompt: Text("Dad"))
-                    .font(.figtree(16, relativeTo: .body))
+                    .font(.liftr(16, relativeTo: .body))
                     .textContentType(.name)
                     .padding(.horizontal, 14)
                     .frame(height: 48)
@@ -313,7 +319,7 @@ private struct InviteSheet: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("They can send you")
-                    .font(.figtree(13, .heavy, relativeTo: .footnote))
+                    .font(.liftr(13, .semibold, relativeTo: .footnote))
                     .foregroundStyle(Palette.ink)
                 HStack(spacing: 8) {
                     kindChip("Voice notes", isOn: $voiceNotes)
@@ -325,22 +331,22 @@ private struct InviteSheet: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .tukBubble(radius: 20)
+                .friendBubble(radius: 20)
 
             HStack(spacing: 10) {
                 Button("Cancel") { dismiss() }
-                    .font(.figtree(16, .heavy, relativeTo: .headline))
+                    .font(.liftr(16, .semibold, relativeTo: .headline))
                     .foregroundStyle(Palette.ink)
                     .frame(maxWidth: .infinity)
                     .frame(height: 52)
                     .background(Palette.card, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Palette.chipBorder, lineWidth: 1.5))
+                    .overlay(Capsule().strokeBorder(Palette.dashed, lineWidth: 1.5))
                 Button("Send invite") { sharing = true }
-                    .font(.figtree(16, .heavy, relativeTo: .headline))
-                    .foregroundStyle(Palette.onGreen)
+                    .font(.liftr(16, .semibold, relativeTo: .headline))
                     .frame(maxWidth: .infinity)
                     .frame(height: 52)
-                    .background(canSend ? Palette.green : Color(hex: 0xA9B8A6), in: Capsule())
+                    .foregroundStyle(canSend ? Palette.onAccent : Palette.onDisabled)
+                    .background(canSend ? Palette.accent : Palette.disabled, in: Capsule())
                     .disabled(!canSend)
                     .layoutPriority(1)
             }
@@ -376,12 +382,12 @@ private struct InviteSheet: View {
             isOn.wrappedValue.toggle()
         } label: {
             Text(isOn.wrappedValue ? "✓ \(label)" : label)
-                .font(.figtree(14, .heavy, relativeTo: .subheadline))
-                .foregroundStyle(isOn.wrappedValue ? Palette.greenInk : Palette.inkSecondary)
+                .font(.liftr(14, .semibold, relativeTo: .subheadline))
+                .foregroundStyle(isOn.wrappedValue ? Palette.accentInk : Palette.inkSecondary)
                 .padding(.horizontal, 14)
                 .frame(height: 38)
-                .background(isOn.wrappedValue ? Palette.greenSoft : Palette.card, in: Capsule())
-                .overlay(Capsule().strokeBorder(isOn.wrappedValue ? Palette.green : Palette.chipBorder, lineWidth: 1.5))
+                .background(isOn.wrappedValue ? Palette.accentSoft : Palette.card, in: Capsule())
+                .overlay(Capsule().strokeBorder(isOn.wrappedValue ? Palette.accent : Palette.chipBorder, lineWidth: 1.5))
         }
         .buttonStyle(.pressable)
         .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
@@ -428,9 +434,9 @@ private struct MemberSheet: View {
                         InitialAvatar(name: member.name, color: member.avatarColor, size: 48)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(member.name)
-                                .font(.figtree(20, .heavy, relativeTo: .title3))
+                                .font(.liftr(20, .semibold, relativeTo: .title3))
                             Text("Asked for \(member.asksFor) · \(member.summary.lowercased())")
-                                .font(.figtree(13, relativeTo: .footnote))
+                                .font(.liftr(13, relativeTo: .footnote))
                                 .foregroundStyle(Palette.inkSecondary)
                         }
                     }
@@ -452,7 +458,7 @@ private struct MemberSheet: View {
                     }
 
                     Text("Add what \(member.name) sent")
-                        .font(.figtree(16, .heavy, relativeTo: .headline))
+                        .font(.liftr(16, .semibold, relativeTo: .headline))
                         .foregroundStyle(Palette.ink)
                         .padding(.top, 4)
 
@@ -473,12 +479,12 @@ private struct MemberSheet: View {
 
                     if let errorMessage {
                         Text(errorMessage)
-                            .font(.figtree(14, .semibold, relativeTo: .subheadline))
-                            .foregroundStyle(Palette.tanInk)
+                            .font(.liftr(14, .medium, relativeTo: .subheadline))
+                            .foregroundStyle(Palette.warmInk)
                     }
 
                     Button("Remove \(member.name) from your circle", role: .destructive) { confirmingRemove = true }
-                        .font(.figtree(14, .bold, relativeTo: .subheadline))
+                        .font(.liftr(14, .medium, relativeTo: .subheadline))
                         .padding(.top, 8)
                 }
                 .padding(20)
@@ -488,7 +494,7 @@ private struct MemberSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .font(.figtree(16, .heavy, relativeTo: .body))
+                        .font(.liftr(16, .semibold, relativeTo: .body))
                 }
             }
         }
@@ -514,18 +520,18 @@ private struct MemberSheet: View {
             } label: {
                 Image(systemName: recorder.isRecording ? "stop.fill" : "mic.fill")
                     .font(.system(size: 22))
-                    .foregroundStyle(Palette.onGreen)
+                    .foregroundStyle(Palette.onAccent)
                     .frame(width: 56, height: 56)
-                    .background(recorder.isRecording ? Color(hex: 0xB0553C) : Palette.green, in: Circle())
+                    .background(recorder.isRecording ? Color(hex: 0xB0553C) : Palette.accent, in: Circle())
             }
             .buttonStyle(.pressable)
             .accessibilityLabel(recorder.isRecording ? "Stop recording" : "Record a voice note")
             VStack(alignment: .leading, spacing: 3) {
                 Text(recorder.isRecording ? "Recording… \(recorder.elapsed.minutesAndSeconds)" : "Record a voice note")
-                    .font(.figtree(16, .heavy, relativeTo: .headline))
+                    .font(.liftr(16, .semibold, relativeTo: .headline))
                     .foregroundStyle(Palette.ink)
                 Text(recorder.isRecording ? "Tap stop when they're done." : "Hand them your phone and let them say a few words.")
-                    .font(.figtree(13, relativeTo: .footnote))
+                    .font(.liftr(13, relativeTo: .footnote))
                     .foregroundStyle(Palette.inkSecondary)
             }
             Spacer(minLength: 0)
@@ -543,7 +549,7 @@ private struct MemberSheet: View {
                     .frame(width: 64, height: 64)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 TextField("What did they say? (optional)", text: $caption, axis: .vertical)
-                    .font(.tuk(14))
+                    .font(.bubble(14))
                     .lineLimit(1...3)
             }
             HStack {
@@ -551,9 +557,9 @@ private struct MemberSheet: View {
                     .foregroundStyle(Palette.inkSecondary)
                 Spacer()
                 Button("Save photo") { savePhoto(image) }
-                    .foregroundStyle(Palette.green)
+                    .foregroundStyle(Palette.accent)
             }
-            .font(.figtree(15, .heavy, relativeTo: .body))
+            .font(.liftr(15, .semibold, relativeTo: .body))
         }
         .padding(14)
         .liftrCard()
@@ -561,12 +567,12 @@ private struct MemberSheet: View {
 
     private func actionLabel(_ title: String, systemImage: String) -> some View {
         Label(title, systemImage: systemImage)
-            .font(.figtree(15, .heavy, relativeTo: .headline))
-            .foregroundStyle(Palette.greenDark)
+            .font(.liftr(15, .semibold, relativeTo: .headline))
+            .foregroundStyle(Palette.accentDeep)
             .frame(maxWidth: .infinity)
             .frame(height: 48)
             .background(Palette.card, in: Capsule())
-            .overlay(Capsule().strokeBorder(Palette.green, lineWidth: 1.5))
+            .overlay(Capsule().strokeBorder(Palette.accent, lineWidth: 1.5))
     }
 
     // MARK: - Saving
@@ -668,127 +674,6 @@ private extension UIImage {
         format.scale = 1
         return UIGraphicsImageRenderer(size: target, format: format).image { _ in
             draw(in: CGRect(origin: .zero, size: target))
-        }
-    }
-}
-
-// MARK: - LIFTR Care
-
-/// Where video visits with a clinician are booked. Both are empty until there's a real
-/// booking service; until then the card says visits are coming soon.
-enum LiftrCare {
-    static let bookingURL: URL? = nil
-    /// Shown under "Next opening", like "Today, 4:30 pm".
-    static let nextOpening: String? = nil
-}
-
-/// "Talk to a professional": a way to book a video visit with a licensed clinician.
-private struct CareCard: View {
-    @Environment(\.openURL) private var openURL
-    @State private var showingComingSoon = false
-
-    private static let navy = Color(hex: 0x0E1224)
-    private static let lavender = Color(hex: 0xC9B6F2)
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("LIFTR CARE")
-                .font(.figtree(13, .bold, relativeTo: .caption))
-                .tracking(1.6)
-                .foregroundStyle(Self.lavender)
-            Text("Talk to a professional.")
-                .font(.figtree(34, .heavy, relativeTo: .largeTitle))
-                .tracking(-0.8)
-                .foregroundStyle(.white)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 10)
-            Text("Licensed clinicians who help people quit nicotine. Private and judgment-free.")
-                .font(.figtree(16, relativeTo: .body))
-                .foregroundStyle(.white.opacity(0.72))
-                .lineSpacing(3)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 10)
-
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 12) {
-                    bookButton
-                    Spacer(minLength: 0)
-                    nextOpening(alignment: .trailing)
-                }
-                VStack(alignment: .leading, spacing: 12) {
-                    bookButton
-                    nextOpening(alignment: .leading)
-                }
-            }
-            .padding(.top, 22)
-        }
-        .padding(.horizontal, 20)
-        .padding(.top, 22)
-        .padding(.bottom, 20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            ZStack {
-                LinearGradient(colors: [Self.navy, Color(hex: 0x1A2040)], startPoint: .bottomLeading, endPoint: .topTrailing)
-                // The soft blue-to-lavender glow in the top corner.
-                GeometryReader { proxy in
-                    let size = proxy.size.width * 0.62
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Self.lavender, Color(hex: 0x6F86E6), Color(hex: 0x2F45B8).opacity(0.55)],
-                                startPoint: .topTrailing,
-                                endPoint: .bottomLeading
-                            )
-                        )
-                        .frame(width: size, height: size)
-                        .blur(radius: 22)
-                        .position(x: proxy.size.width * 0.82, y: size * 0.42)
-                }
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .alert("Video visits are coming soon", isPresented: $showingComingSoon) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("Booking with a LIFTR Care clinician isn't open yet. If you need help right now, your doctor or a quitline like 1-800-QUIT-NOW can help.")
-        }
-    }
-
-    private var bookButton: some View {
-        Button(action: book) {
-            HStack(spacing: 10) {
-                Text("Book a video visit")
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 14, weight: .bold))
-            }
-            .font(.figtree(16, .semibold, relativeTo: .headline))
-            .foregroundStyle(Self.navy)
-            .padding(.horizontal, 20)
-            .frame(height: 50)
-            .background(.white, in: Capsule())
-            .fixedSize()
-        }
-        .buttonStyle(.pressable)
-    }
-
-    private func nextOpening(alignment: HorizontalAlignment) -> some View {
-        VStack(alignment: alignment, spacing: 2) {
-            Text("Next opening")
-                .font(.figtree(13, relativeTo: .footnote))
-                .foregroundStyle(.white.opacity(0.65))
-            Text(LiftrCare.nextOpening ?? "Coming soon")
-                .font(.figtree(14, .bold, relativeTo: .subheadline))
-                .foregroundStyle(.white)
-        }
-        .fixedSize()
-        .accessibilityElement(children: .combine)
-    }
-
-    private func book() {
-        if let url = LiftrCare.bookingURL {
-            openURL(url)
-        } else {
-            showingComingSoon = true
         }
     }
 }

@@ -15,6 +15,7 @@ struct LIFTRApp: App {
     @State private var partner: CheckInPartner
     @State private var router: AppRouter
     @State private var reminders: Reminders
+    @State private var companion = Companion()
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -43,7 +44,8 @@ struct LIFTRApp: App {
                 .environment(partner)
                 .environment(router)
                 .environment(reminders)
-                .tint(Palette.green)
+                .environment(companion)
+                .tint(Palette.accent)
                 // The palette is designed for light backgrounds only.
                 .preferredColorScheme(.light)
         }

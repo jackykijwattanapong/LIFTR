@@ -6,10 +6,11 @@
 import SwiftUI
 import UIKit
 
-/// Opened from the bell on Home: Tuk's breather and the daily "How are you feeling?".
+/// Opened from the bell on Home: the friend's breather and the daily "How are you feeling?".
 struct RemindersSheet: View {
     @Environment(Reminders.self) private var reminders
     @Environment(CheckInStore.self) private var store
+    @Environment(Companion.self) private var companion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
@@ -18,29 +19,29 @@ struct RemindersSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Gentle nudges from Tuk. Answer right from the notification, no need to open the app.")
-                        .font(.figtree(15, relativeTo: .body))
+                    Text("Gentle nudges from \(companion.displayName). Answer right from the notification, no need to open the app.")
+                        .font(.liftr(15, relativeTo: .body))
                         .foregroundStyle(Palette.inkSecondary)
                         .padding(.horizontal, 4)
 
                     if reminders.isDenied {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Notifications are off for LIFTR.")
-                                .font(.figtree(15, .heavy, relativeTo: .headline))
+                                .font(.liftr(15, .semibold, relativeTo: .headline))
                             Button("Open Settings") {
                                 if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                             }
-                            .font(.figtree(15, .heavy, relativeTo: .body))
+                            .font(.liftr(15, .semibold, relativeTo: .body))
                         }
                         .padding(16)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .liftrCard(fill: Palette.tan)
+                        .liftrCard(fill: Palette.warm)
                     }
 
                     reminderCard(
                         title: window.breatherName,
                         detail: "\(reminders.breatherSummary(for: window)), just before \(window.label.lowercased()), your toughest time.",
-                        preview: "\(window.plural) are usually tough. Want a 1-minute breather with Tuk?",
+                        preview: "\(window.plural) are usually tough. Want a 1-minute breather with \(companion.displayName)?",
                         isOn: Binding(
                             get: { reminders.breatherEnabled },
                             set: { on in Task { await reminders.setBreather(on, window: window) } }
@@ -50,7 +51,7 @@ struct RemindersSheet: View {
                     VStack(alignment: .leading, spacing: 12) {
                         reminderCard(
                             title: "Daily check-in",
-                            detail: "Tuk asks how you're feeling. Tap Good, Okay or Craving.",
+                            detail: "\(companion.displayName) asks how you're feeling. Tap Good, Okay or Craving.",
                             preview: "How are you feeling? Just checking in. One word is enough.",
                             isOn: Binding(
                                 get: { reminders.checkInEnabled },
@@ -59,7 +60,7 @@ struct RemindersSheet: View {
                         )
                         if reminders.checkInEnabled {
                             DatePicker("Time", selection: checkInTime, displayedComponents: .hourAndMinute)
-                                .font(.figtree(15, .bold, relativeTo: .body))
+                                .font(.liftr(15, .medium, relativeTo: .body))
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 10)
                                 .liftrCard(radius: 18)
@@ -74,7 +75,7 @@ struct RemindersSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
-                        .font(.figtree(16, .heavy, relativeTo: .body))
+                        .font(.liftr(16, .semibold, relativeTo: .body))
                 }
             }
         }
@@ -99,24 +100,24 @@ struct RemindersSheet: View {
             Toggle(isOn: isOn) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.figtree(15, .heavy, relativeTo: .headline))
+                        .font(.liftr(15, .semibold, relativeTo: .headline))
                         .foregroundStyle(Palette.ink)
                     Text(detail)
-                        .font(.figtree(13, relativeTo: .footnote))
+                        .font(.liftr(13, relativeTo: .footnote))
                         .foregroundStyle(Palette.inkSecondary)
                 }
             }
-            .tint(Palette.green)
+            .tint(Palette.accent)
 
             HStack(alignment: .top, spacing: 10) {
-                TukAvatar(stage: .cuttingDown, size: 30, lineWidth: 1)
+                FriendAvatar(stage: .healthy, size: 30)
                 Text(preview)
-                    .font(.figtree(13, .medium, relativeTo: .footnote))
+                    .font(.liftr(13, .medium, relativeTo: .footnote))
                     .foregroundStyle(Palette.ink)
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.blueSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .accessibilityLabel("Preview: \(preview)")
         }
         .padding(16)
